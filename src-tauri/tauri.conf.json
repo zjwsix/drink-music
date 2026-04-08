@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/1",
+  "build": {
+    "beforeDevCommand": "npm --prefix frontend run dev",
+    "beforeBuildCommand": "",
+    "devPath": "http://127.0.0.1:4173",
+    "distDir": "../frontend/dist"
+  },
+  "package": {
+    "productName": "drink-music",
+    "version": "0.1.0"
+  },
+  "tauri": {
+    "windows": [
+      {
+        "title": "drink-music",
+        "width": 1080,
+        "height": 720
+      }
+    ],
+    "bundle": {
+      "active": true,
+      "targets": "msi",
+      "identifier": "com.drink.music",
+      "externalBin": [
+        "bin/musicdl_worker"
+      ]
+    },
+    "allowlist": {
+      "all": true
+    }
+  }
+}

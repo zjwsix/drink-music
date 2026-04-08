@@ -1,0 +1,76 @@
+﻿import { cancelDownload, onDownloadEvent, searchMusic, startDownload } from "../api/tauriApi";
+
+export type Task = {
+  task_id: string;
+  status: "Pending" | "Running" | "Success" | "Failed" | "Canceled";
+  percent: number | null;
+  message?: string;
+};
+
+export const taskStore = {
+  searchResults: [] as any[],
+  tasks: new Map<string, Task>(),
+  loading: false,
+  error: "",
+
+  async doSearch(keyword: string, sources: string[]) {
+    if (!keyword.trim()) throw new Error("keyword is required");
+    if (!sources.length) throw new Error("at least one source is required");
+    this.loading = true;
+    this.error = "";
+    try {
+      const resp: any = await searchMusic({ keyword, sources, limit_per_source: 20, timeout_sec: 20 });
+      this.searchResults = resp?.data?.items ?? [];
+    } catch (e: any) {
+      this.error = String(e);
+      throw e;
+    } finally {
+      this.loading = false;
+    }
+  },
+
+  async doDownload(item: any) {
+    const taskId = `task_${Date.now()}`;
+    this.tasks.set(taskId, { task_id: taskId, status: "Pending", percent: 0 });
+    await startDownload({
+      task_id: taskId,
+      item,
+      timeout_connect_sec: 10,
+      timeout_read_sec: 30,
+      overwrite: false,
+      verify_tls: true,
+    });
+  },
+
+  async doCancel(taskId: string) {
+    await cancelDownload(taskId);
+    const t = this.tasks.get(taskId);
+    if (t) t.status = "Canceled";
+  },
+
+  applyEvent(ev: any) {
+    const taskId = ev.task_id;
+    if (!taskId) return;
+    const task = this.tasks.get(taskId) ?? { task_id: taskId, status: "Pending", percent: 0 };
+
+    if (ev.event === "download_started") {
+      task.status = "Running";
+    } else if (ev.event === "download_progress") {
+      task.status = "Running";
+      task.percent = ev.percent ?? null;
+    } else if (ev.event === "download_done") {
+      task.status = "Success";
+      task.percent = 100;
+      task.message = ev.file_path;
+    } else if (ev.event === "download_error") {
+      task.status = "Failed";
+      task.message = ev.message;
+    }
+
+    this.tasks.set(taskId, task);
+  },
+
+  async bindEvents() {
+    await onDownloadEvent((ev) => this.applyEvent(ev));
+  },
+};

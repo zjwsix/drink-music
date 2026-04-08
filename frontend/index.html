@@ -1,0 +1,46 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>drink-music</title>
+    <style>
+      body { font-family: "Segoe UI", sans-serif; margin: 20px; }
+      .row { margin-bottom: 12px; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { border: 1px solid #ddd; padding: 8px; }
+      .err { color: #c00; }
+      .ok { color: #0a7; }
+    </style>
+  </head>
+  <body>
+    <h2>drink-music (M1)</h2>
+
+    <div class="row">
+      <input id="keyword" placeholder="输入关键词" style="width: 280px;" />
+      <button id="btn-search">搜索</button>
+      <span id="search-msg"></span>
+    </div>
+
+    <div class="row">
+      <label><input type="checkbox" name="source" value="NeteaseMusicClient" checked />Netease</label>
+      <label><input type="checkbox" name="source" value="QQMusicClient" />QQ</label>
+      <label><input type="checkbox" name="source" value="KuwoMusicClient" />Kuwo</label>
+      <label><input type="checkbox" name="source" value="MiguMusicClient" />Migu</label>
+      <label><input type="checkbox" name="source" value="QianqianMusicClient" />Qianqian</label>
+      <label><input type="checkbox" name="source" value="KugouMusicClient" />Kugou</label>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Song</th><th>Singers</th><th>Source</th><th>Action</th></tr>
+      </thead>
+      <tbody id="results"></tbody>
+    </table>
+
+    <h3>下载任务</h3>
+    <div id="tasks"></div>
+
+    <script src="./main.js"></script>
+  </body>
+</html>
