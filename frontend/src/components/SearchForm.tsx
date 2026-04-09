@@ -22,6 +22,7 @@ export function SearchForm({ onSearch }: Props) {
   };
 
   const submit = () => {
+    console.log("[drink-music][ui] search button clicked", { keyword, sources });
     if (!keyword.trim()) return alert("关键词不能为空");
     if (!sources.length) return alert("至少选择一个音源");
     onSearch(keyword, sources);

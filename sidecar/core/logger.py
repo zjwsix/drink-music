@@ -33,9 +33,16 @@ def get_logger(name: str) -> logging.Logger:
     if not logger.handlers:
         fmt = logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s")
 
-        fh = logging.FileHandler(_log_dir() / "sidecar.log", encoding="utf-8")
-        fh.setFormatter(fmt)
-        logger.addHandler(fh)
+        try:
+            fh = logging.FileHandler(_log_dir() / "sidecar.log", encoding="utf-8")
+            fh.setFormatter(fmt)
+            logger.addHandler(fh)
+        except Exception:
+            fallback = Path.cwd() / ".logs"
+            fallback.mkdir(parents=True, exist_ok=True)
+            fh = logging.FileHandler(fallback / "sidecar.log", encoding="utf-8")
+            fh.setFormatter(fmt)
+            logger.addHandler(fh)
 
         sh = logging.StreamHandler()
         sh.setFormatter(fmt)

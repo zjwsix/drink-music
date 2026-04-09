@@ -9,7 +9,7 @@ $TargetExe = Join-Path $Root 'src-tauri\bin\musicdl_worker-x86_64-pc-windows-msv
 Push-Location $Sidecar
 try {
   python -m pip install -r requirements.txt
-  pyinstaller --onefile --name musicdl_worker musicdl_worker.py
+  pyinstaller --onefile --name musicdl_worker --collect-submodules Cryptodome musicdl_worker.py
   New-Item -ItemType Directory -Path (Split-Path -Parent $TargetExe) -Force | Out-Null
   Copy-Item -Path $OutExe -Destination $TargetExe -Force
   Write-Host "Copied sidecar to $TargetExe"

@@ -12,17 +12,32 @@ export const taskStore = {
   tasks: new Map<string, Task>(),
   loading: false,
   error: "",
+  debugLogs: [] as string[],
+
+  pushDebug(message: string, data?: unknown) {
+    const ts = new Date().toISOString();
+    const line = data === undefined ? `[${ts}] ${message}` : `[${ts}] ${message} ${JSON.stringify(data)}`;
+    this.debugLogs.unshift(line);
+    if (this.debugLogs.length > 200) {
+      this.debugLogs = this.debugLogs.slice(0, 200);
+    }
+    console.log(`[drink-music][store] ${message}`, data ?? "");
+    window.dispatchEvent(new Event("drink-music-debug-log"));
+  },
 
   async doSearch(keyword: string, sources: string[]) {
     if (!keyword.trim()) throw new Error("keyword is required");
     if (!sources.length) throw new Error("at least one source is required");
+    this.pushDebug("doSearch start", { keyword, sources });
     this.loading = true;
     this.error = "";
     try {
-      const resp: any = await searchMusic({ keyword, sources, limit_per_source: 20, timeout_sec: 20 });
+      const resp: any = await searchMusic({ keyword, sources, limit_per_source: 20, timeout_sec: 120 });
       this.searchResults = resp?.data?.items ?? [];
+      this.pushDebug("doSearch done", { items: this.searchResults.length });
     } catch (e: any) {
       this.error = String(e);
+      this.pushDebug("doSearch error", e);
       throw e;
     } finally {
       this.loading = false;
@@ -31,6 +46,7 @@ export const taskStore = {
 
   async doDownload(item: any) {
     const taskId = `task_${Date.now()}`;
+    this.pushDebug("doDownload start", { taskId, song: item?.song_name });
     this.tasks.set(taskId, { task_id: taskId, status: "Pending", percent: 0 });
     await startDownload({
       task_id: taskId,
@@ -43,12 +59,14 @@ export const taskStore = {
   },
 
   async doCancel(taskId: string) {
+    this.pushDebug("doCancel", { taskId });
     await cancelDownload(taskId);
     const t = this.tasks.get(taskId);
     if (t) t.status = "Canceled";
   },
 
   applyEvent(ev: any) {
+    this.pushDebug("applyEvent", ev);
     const taskId = ev.task_id;
     if (!taskId) return;
     const task = this.tasks.get(taskId) ?? { task_id: taskId, status: "Pending", percent: 0 };

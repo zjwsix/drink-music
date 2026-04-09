@@ -1,9 +1,9 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import concurrent.futures
 import os
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterable, List
 
 from core import errors
 from core.schema import err, ok
@@ -19,26 +19,71 @@ _ALLOWED_SOURCES = {
 }
 
 
-def _normalize_item(item: Dict[str, Any], work_dir: str) -> Dict[str, Any]:
+def _pick(item: Dict[str, Any], *keys: str, default: Any = "") -> Any:
+    for k in keys:
+        v = item.get(k)
+        if v is not None and v != "":
+            return v
+    return default
+
+
+def _to_plain_item(item: Any) -> Dict[str, Any]:
+    if isinstance(item, dict):
+        return item
+    if hasattr(item, "todict") and callable(getattr(item, "todict")):
+        try:
+            obj = item.todict()
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    if hasattr(item, "__dict__"):
+        try:
+            obj = dict(item.__dict__)
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    return {}
+
+
+def _normalize_item(item: Dict[str, Any], source: str, work_dir: str) -> Dict[str, Any]:
     return {
         "item_id": str(uuid.uuid4()),
-        "source": item.get("source", ""),
-        "song_name": item.get("song_name", ""),
-        "singers": item.get("singers", ""),
-        "album": item.get("album", ""),
-        "duration": item.get("duration", ""),
-        "file_size": item.get("file_size", ""),
-        "download_url": item.get("download_url", ""),
-        "ext": item.get("ext", "mp3"),
+        "source": str(_pick(item, "source", "music_source", default=source)),
+        "song_name": str(_pick(item, "song_name", "title", "name", default="")),
+        "singers": str(_pick(item, "singers", "singer", "artist", "artists", default="")),
+        "album": str(_pick(item, "album", "album_name", default="")),
+        "duration": str(_pick(item, "duration", "time_interval", "length", default="")),
+        "file_size": str(_pick(item, "file_size", "size", default="")),
+        "download_url": str(_pick(item, "download_url", "url", default="")),
+        "ext": str(_pick(item, "ext", "suffix", default="mp3")),
         "work_dir": work_dir,
     }
 
 
-def _run_search(keyword: str, sources: List[str]):
+def _iter_items(search_result: Any) -> Iterable[Dict[str, Any]]:
+    if isinstance(search_result, dict):
+        for v in search_result.values():
+            if isinstance(v, list):
+                for item in v:
+                    obj = _to_plain_item(item)
+                    if obj:
+                        yield obj
+    elif isinstance(search_result, list):
+        for item in search_result:
+            obj = _to_plain_item(item)
+            if obj:
+                yield obj
+
+
+def _run_search_one_source(keyword: str, source: str) -> Dict[str, Any]:
+    # Keep import local to avoid startup cost for non-search actions.
     from musicdl import musicdl  # type: ignore
 
-    client = musicdl.MusicClient(music_sources=sources)
-    return client.search(keyword=keyword)
+    client = musicdl.MusicClient(music_sources=[source])
+    result = client.search(keyword=keyword)
+    return {"source": source, "result": result}
 
 
 def handle_search(payload: Dict[str, Any], request_id: str, protocol_version: str):
@@ -67,17 +112,33 @@ def handle_search(payload: Dict[str, Any], request_id: str, protocol_version: st
         return err(errors.INVALID_PARAM, "limit_per_source must be in range [1,100]", request_id, protocol_version=protocol_version)
 
     try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            future = pool.submit(_run_search, keyword, valid_sources)
-            results = future.result(timeout=timeout_sec)
+        items: List[Dict[str, Any]] = []
+        source_count: Dict[str, int] = {}
 
-        items = []
-        for _, source_items in (results or {}).items():
-            if not isinstance(source_items, list):
-                continue
-            for raw in source_items[:limit_per_source]:
-                if isinstance(raw, dict):
-                    items.append(_normalize_item(raw, work_dir))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(len(valid_sources), 6)) as pool:
+            futures = [pool.submit(_run_search_one_source, keyword, source) for source in valid_sources]
+            done, not_done = concurrent.futures.wait(futures, timeout=timeout_sec)
+
+            for f in not_done:
+                f.cancel()
+
+            for f in done:
+                try:
+                    one = f.result()
+                    source = str(one.get("source", ""))
+                    count = source_count.get(source, 0)
+                    for raw in _iter_items(one.get("result")):
+                        if count >= limit_per_source:
+                            break
+                        items.append(_normalize_item(raw, source=source, work_dir=work_dir))
+                        count += 1
+                    source_count[source] = count
+                except Exception:
+                    # Single-source failure should not fail all search results.
+                    continue
+
+        if not items and not done:
+            return err(errors.SEARCH_TIMEOUT, "search timeout", request_id, protocol_version=protocol_version)
 
         return ok({"items": items, "total": len(items)}, request_id=request_id, protocol_version=protocol_version)
     except concurrent.futures.TimeoutError:

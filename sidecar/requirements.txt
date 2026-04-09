@@ -1,3 +1,4 @@
-﻿musicdl
+musicdl
 requests
 pyinstaller
+pycryptodomex
