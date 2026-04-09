@@ -1,4 +1,5 @@
 .logs/
 build/
 dist/
-.idea/
+.idea
+.venv/
