@@ -1,4 +1,5 @@
 ﻿import { cancelDownload, onDownloadEvent, searchMusic, startDownload } from "../api/tauriApi";
+import { emitStoreChanged } from "./events";
 
 export type Task = {
   task_id: string;
@@ -14,6 +15,10 @@ export const taskStore = {
   error: "",
   debugLogs: [] as string[],
 
+  notify() {
+    emitStoreChanged();
+  },
+
   pushDebug(message: string, data?: unknown) {
     const ts = new Date().toISOString();
     const line = data === undefined ? `[${ts}] ${message}` : `[${ts}] ${message} ${JSON.stringify(data)}`;
@@ -23,6 +28,7 @@ export const taskStore = {
     }
     console.log(`[drink-music][store] ${message}`, data ?? "");
     window.dispatchEvent(new Event("drink-music-debug-log"));
+    this.notify();
   },
 
   async doSearch(keyword: string, sources: string[]) {
@@ -31,6 +37,7 @@ export const taskStore = {
     this.pushDebug("doSearch start", { keyword, sources });
     this.loading = true;
     this.error = "";
+    this.notify();
     try {
       const resp: any = await searchMusic({ keyword, sources, limit_per_source: 20, timeout_sec: 120 });
       this.searchResults = resp?.data?.items ?? [];
@@ -41,6 +48,7 @@ export const taskStore = {
       throw e;
     } finally {
       this.loading = false;
+      this.notify();
     }
   },
 
@@ -48,6 +56,7 @@ export const taskStore = {
     const taskId = `task_${Date.now()}`;
     this.pushDebug("doDownload start", { taskId, song: item?.song_name });
     this.tasks.set(taskId, { task_id: taskId, status: "Pending", percent: 0, message: "正在提交下载请求..." });
+    this.notify();
     try {
       await startDownload({
         task_id: taskId,
@@ -61,6 +70,7 @@ export const taskStore = {
       if (t && !t.message) {
         t.message = "下载任务已创建，等待 sidecar 响应...";
       }
+      this.notify();
     } catch (e: any) {
       const t = this.tasks.get(taskId);
       if (t) {
@@ -68,6 +78,7 @@ export const taskStore = {
         t.message = String(e);
       }
       this.pushDebug("doDownload error", e);
+      this.notify();
       throw e;
     }
   },
@@ -77,6 +88,7 @@ export const taskStore = {
     await cancelDownload(taskId);
     const t = this.tasks.get(taskId);
     if (t) t.status = "Canceled";
+    this.notify();
   },
 
   applyEvent(ev: any) {
@@ -100,6 +112,7 @@ export const taskStore = {
     }
 
     this.tasks.set(taskId, task);
+    this.notify();
   },
 
   async bindEvents() {
