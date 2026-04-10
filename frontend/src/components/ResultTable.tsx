@@ -40,11 +40,11 @@ export function ResultTable({ items, onDownload, onTogglePlay, getPlayStatus, di
       <table width="100%" border={1} cellPadding={6} style={{ minWidth: 1400, tableLayout: "fixed", borderColor: "#d8dde5" }}>
         <thead>
           <tr>
+            <th>试听</th>
+            <th>下载</th>
             {columns.map((col) => (
               <th key={col.key}>{col.title}</th>
             ))}
-            <th>试听</th>
-            <th>下载</th>
           </tr>
         </thead>
         <tbody>
@@ -56,24 +56,6 @@ export function ResultTable({ items, onDownload, onTogglePlay, getPlayStatus, di
                 key={item.item_id ?? `${item.source}-${item.song_name}-${item.download_url}`}
                 style={isActive ? { background: "#e9f3ff" } : undefined}
               >
-                {columns.map((col) => {
-                  const value = item?.[col.key];
-                  const text = value === null || value === undefined || value === "" ? "-" : String(value);
-                  return (
-                    <td
-                      key={col.key}
-                      title={text}
-                      style={{
-                        maxWidth: col.key === "download_url" || col.key === "work_dir" ? 320 : 180,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {text}
-                    </td>
-                  );
-                })}
                 <td>
                   <button onClick={() => onTogglePlay(item)}>
                     {status === "playing" || status === "buffering" ? "暂停" : status === "error" ? "重试" : "播放"}
@@ -95,6 +77,24 @@ export function ResultTable({ items, onDownload, onTogglePlay, getPlayStatus, di
                     {disableDownload ? "请稍候..." : "下载"}
                   </button>
                 </td>
+                {columns.map((col) => {
+                  const value = item?.[col.key];
+                  const text = value === null || value === undefined || value === "" ? "-" : String(value);
+                  return (
+                    <td
+                      key={col.key}
+                      title={text}
+                      style={{
+                        maxWidth: col.key === "download_url" || col.key === "work_dir" ? 320 : 180,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {text}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
