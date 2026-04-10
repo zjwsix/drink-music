@@ -11,15 +11,16 @@ type Props = {
     durationSec: number;
     errorCode: string;
     errorMessage: string;
+    probeMessage: string;
   };
 };
 
 function statusText(status: string) {
-  if (status === "buffering") return "正在缓冲，请稍候";
-  if (status === "playing") return "播放中";
-  if (status === "paused") return "已暂停";
-  if (status === "error") return "播放失败";
-  return "未播放";
+  if (status === "buffering") return "\u6b63\u5728\u7f13\u51b2\uff0c\u8bf7\u7a0d\u5019";
+  if (status === "playing") return "\u64ad\u653e\u4e2d";
+  if (status === "paused") return "\u5df2\u6682\u505c";
+  if (status === "error") return "\u64ad\u653e\u5931\u8d25";
+  return "\u672a\u64ad\u653e";
 }
 
 function fmt(sec: number) {
@@ -28,9 +29,7 @@ function fmt(sec: number) {
   const h = Math.floor(n / 3600);
   const m = Math.floor((n % 3600) / 60);
   const s = n % 60;
-  if (h > 0) {
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  }
+  if (h > 0) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
@@ -48,15 +47,15 @@ function StopIcon() {
 
 export function PlayerBar({ state }: Props) {
   const item = state.currentItem;
-  const title = item?.song_name || "未播放";
-  const sub = `${item?.singers || "-"} · ${item?.source || "-"} · ${statusText(state.status)}`;
+  const title = item?.song_name || "\u672a\u64ad\u653e";
+  const sub = `${item?.singers || "-"} \u00b7 ${item?.source || "-"} \u00b7 ${statusText(state.status)}`;
 
   const current = state.currentTimeSec || 0;
   const duration = Number.isFinite(state.durationSec) && state.durationSec > 0 ? state.durationSec : NaN;
   const progress = Number.isFinite(duration) && duration > 0 ? Math.min(100, Math.max(0, (current / duration) * 100)) : 0;
 
   const isPlaying = state.status === "playing";
-  const actionLabel = isPlaying ? "暂停" : state.errorCode === "PLAY_START_REJECTED" ? "继续播放" : "播放";
+  const actionLabel = isPlaying ? "\u6682\u505c" : state.errorCode === "PLAY_START_REJECTED" ? "\u7ee7\u7eed\u64ad\u653e" : "\u64ad\u653e";
   const canControl = !!item && state.status !== "buffering";
   const tip = playerStore.consecutiveSourceErrorTip();
   const source = item?.source || "";
@@ -70,7 +69,7 @@ export function PlayerBar({ state }: Props) {
       playerStore.retry();
       return;
     }
-    playerStore.resume();
+    void playerStore.resume();
   };
 
   return (
@@ -119,7 +118,8 @@ export function PlayerBar({ state }: Props) {
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
             <div style={{ fontSize: 12, color: "#6b7280", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>
-            {state.status === "error" ? <div style={{ fontSize: 12, color: "#b42318" }}>{state.errorMessage || "播放失败"}</div> : null}
+            {state.status === "error" ? <div style={{ fontSize: 12, color: "#b42318" }}>{state.errorMessage || "\u64ad\u653e\u5931\u8d25"}</div> : null}
+            {state.status === "error" && state.probeMessage ? <div style={{ fontSize: 12, color: "#92400e" }}>{state.probeMessage}</div> : null}
             {tip ? <div style={{ fontSize: 12, color: "#92400e" }}>{tip}</div> : null}
           </div>
         </div>
@@ -144,7 +144,7 @@ export function PlayerBar({ state }: Props) {
           <button
             onClick={() => playerStore.stop()}
             disabled={!item}
-            aria-label="停止"
+            aria-label="\u505c\u6b62"
             style={{
               width: 40,
               height: 40,
@@ -160,7 +160,7 @@ export function PlayerBar({ state }: Props) {
           {state.status === "error" ? (
             <button
               onClick={() => playerStore.retry()}
-              aria-label="重试"
+              aria-label="\u91cd\u8bd5"
               style={{
                 width: 40,
                 height: 40,
@@ -188,10 +188,11 @@ export function PlayerBar({ state }: Props) {
             <div style={{ marginTop: 5, fontSize: 11, color: "#92400e" }}>{playMetricsStore.storageWarning}</div>
           ) : null}
           {!playMetricsStore.storageWarning && failureRate >= 0.2 ? (
-            <div style={{ marginTop: 5, fontSize: 11, color: "#92400e" }}>该音源近期失败率偏高，建议切换音源</div>
+            <div style={{ marginTop: 5, fontSize: 11, color: "#92400e" }}>\u8be5\u97f3\u6e90\u8fd1\u671f\u5931\u8d25\u7387\u504f\u9ad8\uff0c\u5efa\u8bae\u5207\u6362\u97f3\u6e90</div>
           ) : null}
         </div>
       </div>
     </div>
   );
 }
+

@@ -104,6 +104,7 @@ export function SearchPage() {
           durationSec: playerStore.durationSec,
           errorCode: playerStore.errorCode,
           errorMessage: playerStore.errorMessage,
+          probeMessage: playerStore.probeMessage,
         }}
       />
     </div>

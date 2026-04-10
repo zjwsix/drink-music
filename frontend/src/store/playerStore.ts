@@ -1,4 +1,5 @@
 import { audioEngine } from "../services/audioEngine";
+import { probePlaybackUrl } from "../services/probeService";
 import { emitStoreChanged } from "./events";
 import { playMetricsStore } from "./playMetricsStore";
 
@@ -31,12 +32,8 @@ function parseDurationToSec(text?: string): number {
   if (!val) return NaN;
   const parts = val.split(":").map((p) => Number(p));
   if (parts.some((n) => Number.isNaN(n) || n < 0)) return NaN;
-  if (parts.length === 2) {
-    return parts[0] * 60 + parts[1];
-  }
-  if (parts.length === 3) {
-    return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  }
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
   return NaN;
 }
 
@@ -51,12 +48,25 @@ function pickCoverUrl(item: PlayItem | null): string {
   return "";
 }
 
+function messageForError(code: string, fallback: string): string {
+  if (code === "PLAY_URL_EMPTY") return "\u64ad\u653e\u94fe\u63a5\u65e0\u6548\uff0c\u8bf7\u91cd\u65b0\u641c\u7d22";
+  if (code === "PLAY_START_REJECTED") return "\u64ad\u653e\u542f\u52a8\u5931\u8d25\uff0c\u8bf7\u70b9\u51fb\u7ee7\u7eed\u64ad\u653e";
+  if (code === "PLAY_NETWORK_TIMEOUT") return "\u7f13\u51b2\u8d85\u65f6\uff0c\u8bf7\u91cd\u8bd5\u6216\u5207\u6362\u97f3\u6e90";
+  if (code === "PLAY_NETWORK_ERROR") return "\u64ad\u653e\u7f51\u7edc\u9519\u8bef\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5";
+  if (code === "PLAY_DECODE_ERROR") return "\u97f3\u9891\u89e3\u7801\u5931\u8d25\uff0c\u5efa\u8bae\u5207\u6362\u97f3\u6e90";
+  if (code === "PLAY_NOT_SUPPORTED_BY_SOURCE") return "\u97f3\u6e90\u8fd4\u56de\u4e0d\u53ef\u64ad\u653e\u683c\u5f0f";
+  return fallback || "\u64ad\u653e\u5931\u8d25";
+}
+
 export const playerStore = {
   status: "idle" as PlayerStatus,
   currentItem: null as PlayItem | null,
   currentCoverUrl: "",
   errorCode: "",
   errorMessage: "",
+  probeCode: "",
+  probeMessage: "",
+  lastProbeSessionId: 0,
   playSessionId: 0,
   retryCount: 0,
   bufferingStartedAt: 0,
@@ -70,12 +80,8 @@ export const playerStore = {
   sessionMarkedError: false,
   sourceErrorStreak: {} as Record<string, number>,
 
-  pushDebug(message: string, data?: unknown) {
-    if (data === undefined) {
-      console.log(`[drink-music][player] ${message}`);
-    } else {
-      console.log(`[drink-music][player] ${message}`, data);
-    }
+  notify() {
+    emitStoreChanged();
   },
 
   initMetrics() {
@@ -87,10 +93,6 @@ export const playerStore = {
   bufferingTimeoutMs() {
     const raw = Number(localStorage.getItem(BUFFERING_TIMEOUT_KEY) || BUFFERING_TIMEOUT_DEFAULT_MS);
     return clampTimeout(raw);
-  },
-
-  notify() {
-    emitStoreChanged();
   },
 
   clearTimers() {
@@ -108,19 +110,17 @@ export const playerStore = {
     this.status = status;
     if (status === "buffering") {
       this.bufferingStartedAt = Date.now();
-      if (this.bufferingTimer !== null) {
-        window.clearTimeout(this.bufferingTimer);
-      }
+      if (this.bufferingTimer !== null) window.clearTimeout(this.bufferingTimer);
       const sid = this.playSessionId;
       this.bufferingTimer = window.setTimeout(() => {
         if (this.playSessionId !== sid || this.status !== "buffering") return;
         this.handleError(sid, "PLAY_NETWORK_TIMEOUT", "buffering timeout");
       }, this.bufferingTimeoutMs());
-    } else if (status === "playing" || status === "idle" || status === "error" || status === "paused") {
-      if (this.bufferingTimer !== null) {
-        window.clearTimeout(this.bufferingTimer);
-        this.bufferingTimer = null;
-      }
+      return;
+    }
+    if (this.bufferingTimer !== null) {
+      window.clearTimeout(this.bufferingTimer);
+      this.bufferingTimer = null;
     }
   },
 
@@ -140,6 +140,13 @@ export const playerStore = {
     this.lastProgressUiTs = 0;
   },
 
+  clearErrorFlags() {
+    this.errorCode = "";
+    this.errorMessage = "";
+    this.probeCode = "";
+    this.probeMessage = "";
+  },
+
   markSourceSuccess(item: PlayItem | null) {
     const source = this.sourceOf(item);
     this.sourceErrorStreak[source] = 0;
@@ -154,7 +161,7 @@ export const playerStore = {
     const source = this.sourceOf(this.currentItem);
     const n = this.sourceErrorStreak[source] || 0;
     if (n >= 2) {
-      return "当前音源连续播放失败，建议切换音源或先下载后播放";
+      return "\u5f53\u524d\u97f3\u6e90\u8fde\u7eed\u64ad\u653e\u5931\u8d25\uff0c\u5efa\u8bae\u5207\u6362\u97f3\u6e90\u6216\u5148\u4e0b\u8f7d\u540e\u64ad\u653e";
     }
     return "";
   },
@@ -165,7 +172,7 @@ export const playerStore = {
     if (!url) {
       this.status = "error";
       this.errorCode = "PLAY_URL_EMPTY";
-      this.errorMessage = "播放链接无效，请重新搜索";
+      this.errorMessage = messageForError(this.errorCode, "");
       this.currentItem = item;
       this.currentCoverUrl = pickCoverUrl(item);
       this.resetTimeByItem(item);
@@ -181,8 +188,7 @@ export const playerStore = {
     this.currentItem = item;
     this.currentCoverUrl = pickCoverUrl(item);
     this.resetTimeByItem(item);
-    this.errorCode = "";
-    this.errorMessage = "";
+    this.clearErrorFlags();
     this.setStatus("buffering");
     playMetricsStore.addAttempt(this.sourceOf(item));
     this.notify();
@@ -196,8 +202,7 @@ export const playerStore = {
       },
       onPlaying: (sessionId) => {
         if (sessionId !== this.playSessionId) return;
-        this.errorCode = "";
-        this.errorMessage = "";
+        this.clearErrorFlags();
         this.setStatus("playing");
         if (!this.sessionMarkedSuccess) {
           playMetricsStore.addSuccess(this.sourceOf(this.currentItem));
@@ -219,9 +224,7 @@ export const playerStore = {
       onProgress: (sessionId, currentSec, durationSec) => {
         if (sessionId !== this.playSessionId) return;
         this.currentTimeSec = Number.isFinite(currentSec) ? Math.max(0, currentSec) : 0;
-        if (Number.isFinite(durationSec) && durationSec > 0) {
-          this.durationSec = durationSec;
-        }
+        if (Number.isFinite(durationSec) && durationSec > 0) this.durationSec = durationSec;
         const now = Date.now();
         if (now - this.lastProgressUiTs >= 200 || this.status !== "playing") {
           this.lastProgressUiTs = now;
@@ -238,8 +241,7 @@ export const playerStore = {
 
   async resume() {
     if (!this.currentItem) return;
-    this.errorCode = "";
-    this.errorMessage = "";
+    this.clearErrorFlags();
     this.setStatus("buffering");
     this.notify();
     await audioEngine.resume();
@@ -249,7 +251,7 @@ export const playerStore = {
     if (sessionId !== this.playSessionId) return;
     const url = String(this.currentItem?.download_url || "").trim();
     if (!url) {
-      this.handleError(sessionId, "PLAY_URL_EMPTY", "播放链接无效，请重新搜索");
+      this.handleError(sessionId, "PLAY_URL_EMPTY", "empty url");
       return;
     }
     this.setStatus("buffering");
@@ -273,8 +275,7 @@ export const playerStore = {
     this.currentTimeSec = 0;
     this.durationSec = NaN;
     this.lastProgressUiTs = 0;
-    this.errorCode = "";
-    this.errorMessage = "";
+    this.clearErrorFlags();
     this.notify();
   },
 
@@ -305,17 +306,32 @@ export const playerStore = {
     return code === "PLAY_NETWORK_ERROR" || code === "PLAY_NETWORK_TIMEOUT";
   },
 
+  async runProbeForSession(sessionId: number) {
+    if (this.lastProbeSessionId === sessionId) return;
+    this.lastProbeSessionId = sessionId;
+    const url = String(this.currentItem?.download_url || "").trim();
+    const result = await probePlaybackUrl(url);
+    if (sessionId !== this.playSessionId || this.status !== "error") return;
+
+    this.probeCode = result.code;
+    this.probeMessage = result.message;
+    if (result.code === "PROBE_HTTP_401" || result.code === "PROBE_HTTP_403") {
+      this.errorMessage = "\u97f3\u6e90\u94fe\u63a5\u53ef\u80fd\u5df2\u8fc7\u671f\u6216\u88ab\u62d2\u7edd\uff0c\u5efa\u8bae\u5207\u6362\u97f3\u6e90";
+    }
+    this.notify();
+  },
+
   handleError(sessionId: number, code: string, message: string) {
     if (sessionId !== this.playSessionId) return;
     if (this.sessionMarkedError) return;
 
     this.errorCode = code;
-    this.errorMessage = message;
+    this.errorMessage = messageForError(code, message);
 
     if (!navigator.onLine) {
       this.status = "error";
       this.errorCode = "PLAY_NETWORK_ERROR";
-      this.errorMessage = "当前网络离线，请恢复网络后重试";
+      this.errorMessage = "\u5f53\u524d\u7f51\u7edc\u79bb\u7ebf\uff0c\u8bf7\u6062\u590d\u7f51\u7edc\u540e\u91cd\u8bd5";
       playMetricsStore.addError(this.sourceOf(this.currentItem), this.errorCode);
       this.markSourceError(this.currentItem);
       this.sessionMarkedError = true;
@@ -340,6 +356,7 @@ export const playerStore = {
     this.markSourceError(this.currentItem);
     this.sessionMarkedError = true;
     this.notify();
+    void this.runProbeForSession(sessionId);
   },
 
   statusForItem(item: PlayItem): PlayerStatus {
@@ -347,3 +364,4 @@ export const playerStore = {
     return this.status;
   },
 };
+

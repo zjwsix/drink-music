@@ -75,15 +75,13 @@ export const playMetricsStore = {
       this.prune();
     } catch {
       this.persistentEnabled = false;
-      this.storageWarning = "播放统计临时存储（localStorage 不可用）";
+      this.storageWarning = "\u64ad\u653e\u7edf\u8ba1\u4e34\u65f6\u5b58\u50a8\uff08localStorage \u4e0d\u53ef\u7528\uff09";
     }
   },
 
   getOrCreateBucket(): DayBucket {
     const key = dayKey();
-    if (!this.buckets[key]) {
-      this.buckets[key] = emptyBucket();
-    }
+    if (!this.buckets[key]) this.buckets[key] = emptyBucket();
     return this.buckets[key];
   },
 
@@ -91,9 +89,7 @@ export const playMetricsStore = {
     const keys = Object.keys(this.buckets).sort();
     if (keys.length <= MAX_DAYS) return;
     const stale = keys.slice(0, keys.length - MAX_DAYS);
-    for (const key of stale) {
-      delete this.buckets[key];
-    }
+    for (const key of stale) delete this.buckets[key];
   },
 
   persist() {
@@ -109,11 +105,8 @@ export const playMetricsStore = {
       localStorage.setItem(STORE_KEY, JSON.stringify(payload));
       return;
     } catch {
-      // Drop the oldest bucket and retry once when quota is tight.
       const keys = Object.keys(this.buckets).sort();
-      if (keys.length > 0) {
-        delete this.buckets[keys[0]];
-      }
+      if (keys.length > 0) delete this.buckets[keys[0]];
       try {
         localStorage.setItem(
           STORE_KEY,
@@ -126,7 +119,7 @@ export const playMetricsStore = {
         return;
       } catch {
         this.persistentEnabled = false;
-        this.storageWarning = "播放统计已回退内存模式（localStorage 配额不足）";
+        this.storageWarning = "\u64ad\u653e\u7edf\u8ba1\u5df2\u56de\u9000\u5185\u5b58\u6a21\u5f0f\uff08localStorage \u914d\u989d\u4e0d\u8db3\uff09";
       }
     }
   },
@@ -172,3 +165,4 @@ export const playMetricsStore = {
     return errors / attempts;
   },
 };
+
