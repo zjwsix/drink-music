@@ -1,8 +1,9 @@
-﻿export type AudioCallbacks = {
+export type AudioCallbacks = {
   onBuffering: (sessionId: number) => void;
   onPlaying: (sessionId: number) => void;
   onPaused: (sessionId: number) => void;
   onEnded: (sessionId: number) => void;
+  onProgress: (sessionId: number, currentSec: number, durationSec: number) => void;
   onError: (sessionId: number, code: string, message: string) => void;
 };
 
@@ -15,6 +16,9 @@ class AudioEngine {
   private onWaiting: (() => void) | null;
   private onStalled: (() => void) | null;
   private onCanPlay: (() => void) | null;
+  private onLoadedMeta: (() => void) | null;
+  private onDurationChange: (() => void) | null;
+  private onTimeUpdate: (() => void) | null;
   private onPlayingEv: (() => void) | null;
   private onPauseEv: (() => void) | null;
   private onEndedEv: (() => void) | null;
@@ -31,6 +35,9 @@ class AudioEngine {
     this.onWaiting = null;
     this.onStalled = null;
     this.onCanPlay = null;
+    this.onLoadedMeta = null;
+    this.onDurationChange = null;
+    this.onTimeUpdate = null;
     this.onPlayingEv = null;
     this.onPauseEv = null;
     this.onEndedEv = null;
@@ -42,6 +49,9 @@ class AudioEngine {
     if (this.onWaiting) this.audio.removeEventListener("waiting", this.onWaiting);
     if (this.onStalled) this.audio.removeEventListener("stalled", this.onStalled);
     if (this.onCanPlay) this.audio.removeEventListener("canplay", this.onCanPlay);
+    if (this.onLoadedMeta) this.audio.removeEventListener("loadedmetadata", this.onLoadedMeta);
+    if (this.onDurationChange) this.audio.removeEventListener("durationchange", this.onDurationChange);
+    if (this.onTimeUpdate) this.audio.removeEventListener("timeupdate", this.onTimeUpdate);
     if (this.onPlayingEv) this.audio.removeEventListener("playing", this.onPlayingEv);
     if (this.onPauseEv) this.audio.removeEventListener("pause", this.onPauseEv);
     if (this.onEndedEv) this.audio.removeEventListener("ended", this.onEndedEv);
@@ -51,6 +61,9 @@ class AudioEngine {
     this.onWaiting = null;
     this.onStalled = null;
     this.onCanPlay = null;
+    this.onLoadedMeta = null;
+    this.onDurationChange = null;
+    this.onTimeUpdate = null;
     this.onPlayingEv = null;
     this.onPauseEv = null;
     this.onEndedEv = null;
@@ -65,7 +78,10 @@ class AudioEngine {
     this.onLoadStart = () => this.callbacks?.onBuffering(this.sessionId);
     this.onWaiting = () => this.callbacks?.onBuffering(this.sessionId);
     this.onStalled = () => this.callbacks?.onBuffering(this.sessionId);
-    this.onCanPlay = () => this.callbacks?.onPlaying(this.sessionId);
+    this.onCanPlay = () => this.callbacks?.onProgress(this.sessionId, this.getCurrentTimeSec(), this.getDurationSec());
+    this.onLoadedMeta = () => this.callbacks?.onProgress(this.sessionId, this.getCurrentTimeSec(), this.getDurationSec());
+    this.onDurationChange = () => this.callbacks?.onProgress(this.sessionId, this.getCurrentTimeSec(), this.getDurationSec());
+    this.onTimeUpdate = () => this.callbacks?.onProgress(this.sessionId, this.getCurrentTimeSec(), this.getDurationSec());
     this.onPlayingEv = () => this.callbacks?.onPlaying(this.sessionId);
     this.onPauseEv = () => this.callbacks?.onPaused(this.sessionId);
     this.onEndedEv = () => this.callbacks?.onEnded(this.sessionId);
@@ -90,6 +106,9 @@ class AudioEngine {
     this.audio.addEventListener("waiting", this.onWaiting);
     this.audio.addEventListener("stalled", this.onStalled);
     this.audio.addEventListener("canplay", this.onCanPlay);
+    this.audio.addEventListener("loadedmetadata", this.onLoadedMeta);
+    this.audio.addEventListener("durationchange", this.onDurationChange);
+    this.audio.addEventListener("timeupdate", this.onTimeUpdate);
     this.audio.addEventListener("playing", this.onPlayingEv);
     this.audio.addEventListener("pause", this.onPauseEv);
     this.audio.addEventListener("ended", this.onEndedEv);
@@ -101,7 +120,7 @@ class AudioEngine {
     this.audio.load();
     try {
       await this.audio.play();
-    } catch (e: any) {
+    } catch (e: unknown) {
       this.callbacks?.onError(this.sessionId, "PLAY_START_REJECTED", String(e));
     }
   }
@@ -109,7 +128,7 @@ class AudioEngine {
   async resume(): Promise<void> {
     try {
       await this.audio.play();
-    } catch (e: any) {
+    } catch (e: unknown) {
       this.callbacks?.onError(this.sessionId, "PLAY_START_REJECTED", String(e));
     }
   }

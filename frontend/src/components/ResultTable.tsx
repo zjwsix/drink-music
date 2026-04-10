@@ -75,7 +75,9 @@ export function ResultTable({ items, onDownload, onTogglePlay, getPlayStatus, di
                   );
                 })}
                 <td>
-                  <button onClick={() => onTogglePlay(item)}>{status === "playing" || status === "buffering" ? "暂停" : "播放"}</button>
+                  <button onClick={() => onTogglePlay(item)}>
+                    {status === "playing" || status === "buffering" ? "暂停" : status === "error" ? "重试" : "播放"}
+                  </button>
                   <span
                     style={{
                       marginLeft: 8,

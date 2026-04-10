@@ -15,6 +15,7 @@ export function SearchPage() {
     window.addEventListener(STORE_CHANGED_EVENT, onStoreChanged);
 
     taskStore.pushDebug("SearchPage mounted");
+    playerStore.initMetrics();
     taskStore.bindEvents().catch((err) => taskStore.pushDebug("bindEvents failed", err));
     setVersion((v) => v + 1);
 
@@ -98,6 +99,9 @@ export function SearchPage() {
         state={{
           status: playerStore.status,
           currentItem: playerStore.currentItem,
+          currentCoverUrl: playerStore.currentCoverUrl,
+          currentTimeSec: playerStore.currentTimeSec,
+          durationSec: playerStore.durationSec,
           errorCode: playerStore.errorCode,
           errorMessage: playerStore.errorMessage,
         }}
