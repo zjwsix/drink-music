@@ -13,6 +13,15 @@ export type DayBucket = {
   bySource: Record<string, SourceMetrics>;
 };
 
+export type SourceSummary = {
+  attempts: number;
+  success: number;
+  error: number;
+  timeout: number;
+  failureRate: number;
+  timeoutRate: number;
+};
+
 type PersistedMetrics = {
   version: 1;
   buckets: Record<string, DayBucket>;
@@ -153,16 +162,32 @@ export const playMetricsStore = {
   },
 
   sourceFailureRate(source: string): number {
+    return this.sourceSummary(source).failureRate;
+  },
+
+  sourceSummary(source: string): SourceSummary {
     let attempts = 0;
-    let errors = 0;
+    let success = 0;
+    let error = 0;
+    let timeout = 0;
+
     for (const key of Object.keys(this.buckets)) {
       const one = this.buckets[key].bySource[source];
       if (!one) continue;
       attempts += one.attempts;
-      errors += one.error;
+      success += one.success;
+      error += one.error;
+      timeout += one.timeout;
     }
-    if (!attempts) return 0;
-    return errors / attempts;
+
+    const failureRate = attempts > 0 ? error / attempts : 0;
+    const timeoutRate = attempts > 0 ? timeout / attempts : 0;
+    return { attempts, success, error, timeout, failureRate, timeoutRate };
+  },
+
+  shouldWarnSource(source: string): boolean {
+    const s = this.sourceSummary(source);
+    if (s.attempts < 30) return false;
+    return s.failureRate > 0.2 || s.timeoutRate > 0.15;
   },
 };
-

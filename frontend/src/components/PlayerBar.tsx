@@ -58,8 +58,9 @@ export function PlayerBar({ state }: Props) {
   const actionLabel = isPlaying ? "\u6682\u505c" : state.errorCode === "PLAY_START_REJECTED" ? "\u7ee7\u7eed\u64ad\u653e" : "\u64ad\u653e";
   const canControl = !!item && state.status !== "buffering";
   const tip = playerStore.consecutiveSourceErrorTip();
+  const healthTip = playerStore.sourceHealthTip();
   const source = item?.source || "";
-  const failureRate = source ? playMetricsStore.sourceFailureRate(source) : 0;
+  const sourceSummary = source ? playMetricsStore.sourceSummary(source) : null;
   const onPrimaryAction = () => {
     if (isPlaying) {
       playerStore.pause();
@@ -187,12 +188,16 @@ export function PlayerBar({ state }: Props) {
           {playMetricsStore.storageWarning ? (
             <div style={{ marginTop: 5, fontSize: 11, color: "#92400e" }}>{playMetricsStore.storageWarning}</div>
           ) : null}
-          {!playMetricsStore.storageWarning && failureRate >= 0.2 ? (
-            <div style={{ marginTop: 5, fontSize: 11, color: "#92400e" }}>\u8be5\u97f3\u6e90\u8fd1\u671f\u5931\u8d25\u7387\u504f\u9ad8\uff0c\u5efa\u8bae\u5207\u6362\u97f3\u6e90</div>
+          {!playMetricsStore.storageWarning && healthTip ? (
+            <div style={{ marginTop: 5, fontSize: 11, color: "#92400e" }}>{healthTip}</div>
+          ) : null}
+          {!playMetricsStore.storageWarning && sourceSummary && sourceSummary.attempts > 0 ? (
+            <div style={{ marginTop: 5, fontSize: 11, color: "#6b7280" }}>
+              {`\u8fd17\u5929\u5c1d\u8bd5 ${sourceSummary.attempts} \u6b21 \u00b7 \u5931\u8d25\u7387 ${(sourceSummary.failureRate * 100).toFixed(0)}% \u00b7 \u8d85\u65f6\u7387 ${(sourceSummary.timeoutRate * 100).toFixed(0)}%`}
+            </div>
           ) : null}
         </div>
       </div>
     </div>
   );
 }
-

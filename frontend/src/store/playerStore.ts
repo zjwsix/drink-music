@@ -166,6 +166,19 @@ export const playerStore = {
     return "";
   },
 
+  sourceHealthTip() {
+    const source = this.sourceOf(this.currentItem);
+    const summary = playMetricsStore.sourceSummary(source);
+    if (summary.attempts < 30) return "";
+    if (summary.timeoutRate > 0.15) {
+      return "\u8be5\u97f3\u6e90\u8fd1\u671f\u8d85\u65f6\u7387\u504f\u9ad8\uff0c\u5efa\u8bae\u5207\u6362\u97f3\u6e90\u6216\u5148\u4e0b\u8f7d";
+    }
+    if (summary.failureRate > 0.2) {
+      return "\u8be5\u97f3\u6e90\u8fd1\u671f\u5931\u8d25\u7387\u504f\u9ad8\uff0c\u5efa\u8bae\u5207\u6362\u97f3\u6e90";
+    }
+    return "";
+  },
+
   async play(item: PlayItem) {
     this.initMetrics();
     const url = String(item?.download_url || "").trim();
@@ -364,4 +377,3 @@ export const playerStore = {
     return this.status;
   },
 };
-
