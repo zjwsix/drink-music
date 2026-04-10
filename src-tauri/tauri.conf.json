@@ -21,6 +21,9 @@
     "bundle": {
       "active": true,
       "targets": "msi",
+      "icon": [
+        "icons/icon.ico"
+      ],
       "identifier": "com.drink.music",
       "externalBin": [
         "bin/musicdl_worker"
