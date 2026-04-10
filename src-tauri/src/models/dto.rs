@@ -1,4 +1,5 @@
 ﻿use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Envelope<T> {
@@ -39,6 +40,7 @@ pub struct SearchItem {
     pub download_url: String,
     pub ext: String,
     pub work_dir: String,
+    pub raw: Option<Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -55,6 +57,7 @@ pub struct DownloadItem {
     pub download_url: String,
     pub ext: String,
     pub work_dir: String,
+    pub raw: Option<Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

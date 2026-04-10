@@ -47,15 +47,29 @@ export const taskStore = {
   async doDownload(item: any) {
     const taskId = `task_${Date.now()}`;
     this.pushDebug("doDownload start", { taskId, song: item?.song_name });
-    this.tasks.set(taskId, { task_id: taskId, status: "Pending", percent: 0 });
-    await startDownload({
-      task_id: taskId,
-      item,
-      timeout_connect_sec: 10,
-      timeout_read_sec: 30,
-      overwrite: false,
-      verify_tls: true,
-    });
+    this.tasks.set(taskId, { task_id: taskId, status: "Pending", percent: 0, message: "正在提交下载请求..." });
+    try {
+      await startDownload({
+        task_id: taskId,
+        item,
+        timeout_connect_sec: 10,
+        timeout_read_sec: 30,
+        overwrite: false,
+        verify_tls: true,
+      });
+      const t = this.tasks.get(taskId);
+      if (t && !t.message) {
+        t.message = "下载任务已创建，等待 sidecar 响应...";
+      }
+    } catch (e: any) {
+      const t = this.tasks.get(taskId);
+      if (t) {
+        t.status = "Failed";
+        t.message = String(e);
+      }
+      this.pushDebug("doDownload error", e);
+      throw e;
+    }
   },
 
   async doCancel(taskId: string) {
@@ -69,7 +83,7 @@ export const taskStore = {
     this.pushDebug("applyEvent", ev);
     const taskId = ev.task_id;
     if (!taskId) return;
-    const task = this.tasks.get(taskId) ?? { task_id: taskId, status: "Pending", percent: 0 };
+    const task: Task = this.tasks.get(taskId) ?? { task_id: taskId, status: "Pending", percent: 0, message: undefined };
 
     if (ev.event === "download_started") {
       task.status = "Running";

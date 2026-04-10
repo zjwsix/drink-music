@@ -22,6 +22,7 @@ export function SearchPage() {
 
   const onSearch = async (keyword: string, sources: string[]) => {
     taskStore.pushDebug("page onSearch called", { keyword, sources });
+    refresh();
     try {
       await taskStore.doSearch(keyword, sources);
       refresh();
@@ -32,8 +33,13 @@ export function SearchPage() {
   };
 
   const onDownload = async (item: any) => {
-    await taskStore.doDownload(item);
     refresh();
+    try {
+      await taskStore.doDownload(item);
+      refresh();
+    } catch {
+      refresh();
+    }
   };
 
   const onCancel = async (taskId: string) => {
@@ -41,17 +47,28 @@ export function SearchPage() {
     refresh();
   };
 
+  const taskList = [...taskStore.tasks.values()];
+  const activeDownloadCount = taskList.filter((t) => t.status === "Pending" || t.status === "Running").length;
+
   return (
     <div style={{ height: "100vh", display: "flex", flexDirection: "column", padding: 16, boxSizing: "border-box" }}>
       <div style={{ flex: 1, overflow: "auto", paddingBottom: 12 }}>
         <h2 style={{ marginTop: 0 }}>drink-music</h2>
-        <SearchForm onSearch={onSearch} />
+        {taskStore.loading ? (
+          <div style={{ marginBottom: 8, padding: "8px 10px", background: "#fff8db", border: "1px solid #f0d98c" }}>正在搜索，请耐心等待结果返回...</div>
+        ) : null}
+        {activeDownloadCount > 0 ? (
+          <div style={{ marginBottom: 8, padding: "8px 10px", background: "#e9f3ff", border: "1px solid #9fc3ef" }}>
+            正在处理 {activeDownloadCount} 个下载任务，请勿关闭窗口
+          </div>
+        ) : null}
+        <SearchForm onSearch={onSearch} loading={taskStore.loading} />
         {taskStore.error ? <div style={{ color: "red", marginTop: 8 }}>{taskStore.error}</div> : null}
         <div style={{ marginTop: 10 }}>
-          <ResultTable items={taskStore.searchResults} onDownload={onDownload} />
+          <ResultTable items={taskStore.searchResults} onDownload={onDownload} disableDownload={taskStore.loading} />
         </div>
         <div style={{ marginTop: 14 }}>
-          <DownloadPanel tasks={[...taskStore.tasks.values()]} onCancel={onCancel} />
+          <DownloadPanel tasks={taskList} onCancel={onCancel} />
         </div>
       </div>
 

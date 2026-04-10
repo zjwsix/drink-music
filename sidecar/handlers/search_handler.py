@@ -6,6 +6,7 @@ import uuid
 from typing import Any, Dict, Iterable, List
 
 from core import errors
+from core.musicdl_env import prepare_musicdl_env
 from core.schema import err, ok
 
 
@@ -59,6 +60,7 @@ def _normalize_item(item: Dict[str, Any], source: str, work_dir: str) -> Dict[st
         "download_url": str(_pick(item, "download_url", "url", default="")),
         "ext": str(_pick(item, "ext", "suffix", default="mp3")),
         "work_dir": work_dir,
+        "raw": item,
     }
 
 
@@ -78,6 +80,7 @@ def _iter_items(search_result: Any) -> Iterable[Dict[str, Any]]:
 
 
 def _run_search_one_source(keyword: str, source: str) -> Dict[str, Any]:
+    prepare_musicdl_env()
     # Keep import local to avoid startup cost for non-search actions.
     from musicdl import musicdl  # type: ignore
 
