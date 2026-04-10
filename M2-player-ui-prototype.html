@@ -1,0 +1,496 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>drink-music M2 UI Prototype</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --line: #d8dde5;
+      --text: #1f2937;
+      --sub: #6b7280;
+      --ok: #1f7a4f;
+      --warn: #9a6b00;
+      --err: #b42318;
+      --info: #175cd3;
+      --active: #e9f3ff;
+      --player-h: 88px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, var(--bg) 100%);
+      color: var(--text);
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px calc(var(--player-h) + 28px);
+    }
+
+    h1 { margin: 0 0 14px; font-size: 24px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input[type="text"] {
+      width: 260px;
+      max-width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    button {
+      border: 1px solid #2b5fd7;
+      background: #2b5fd7;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    button.secondary {
+      border-color: #c7d2fe;
+      background: #eef2ff;
+      color: #1e3a8a;
+    }
+
+    button.warn {
+      border-color: #d97706;
+      background: #ffedd5;
+      color: #9a3412;
+    }
+
+    button:disabled { opacity: .55; cursor: not-allowed; }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .chip {
+      border: 1px solid var(--line);
+      background: #f9fafb;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: #374151;
+    }
+
+    .banner {
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .banner.search { background: #fff8db; border: 1px solid #f0d98c; color: var(--warn); }
+    .banner.download { background: #e9f3ff; border: 1px solid #9fc3ef; color: var(--info); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 920px; }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 8px;
+      font-size: 13px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th { background: #f8fafc; color: #374151; }
+    tr.active { background: var(--active); }
+
+    .status {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid;
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .s-playing { color: var(--ok); border-color: #7cc7a3; background: #ecfdf3; }
+    .s-buffering { color: var(--warn); border-color: #f4c27a; background: #fff7ed; }
+    .s-error { color: var(--err); border-color: #f5a5a0; background: #fef3f2; }
+    .s-idle { color: var(--sub); border-color: #d1d5db; background: #f9fafb; }
+
+    .download-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      background: #fbfcfd;
+    }
+
+    .player-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--player-h);
+      border-top: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      z-index: 99;
+    }
+
+    .player-inner {
+      max-width: 1180px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 8px 16px;
+      display: grid;
+      grid-template-columns: 1.6fr 1fr 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .track-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .cover {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      border: 1px solid #cfd6e3;
+      background: linear-gradient(135deg, #1f2937 0%, #475569 45%, #94a3b8 100%);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+      flex: 0 0 auto;
+      overflow: hidden;
+      position: relative;
+    }
+    .cover::after {
+      content: "";
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.32);
+      left: 15px;
+      top: 15px;
+    }
+    .track-meta { min-width: 0; }
+
+    .track-title {
+      font-weight: 600;
+      font-size: 14px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .track-sub {
+      font-size: 12px;
+      color: var(--sub);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    .controls { display: flex; gap: 8px; justify-content: center; align-items: center; }
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      border: 1px solid #d0d7e6;
+      background: #ffffff;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+      padding: 0;
+    }
+    .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+    .icon-btn.primary {
+      width: 50px;
+      height: 50px;
+      border-color: #2b5fd7;
+      background: #2b5fd7;
+      color: #fff;
+      box-shadow: 0 6px 14px rgba(43, 95, 215, 0.32);
+    }
+    .icon-btn.warn {
+      border-color: #f5c58b;
+      background: #fff7ed;
+      color: #b45309;
+    }
+    .progress { font-size: 12px; color: #4b5563; }
+    .bar { width: 100%; height: 6px; border-radius: 999px; background: #e5e7eb; overflow: hidden; margin-top: 6px; }
+    .bar > div { height: 100%; width: 34%; background: #2b5fd7; }
+
+    @media (max-width: 900px) {
+      :root { --player-h: 110px; }
+      .player-inner {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+        gap: 6px;
+      }
+      .controls { justify-content: flex-start; }
+    }
+
+    @media (max-width: 600px) {
+      input[type="text"] { width: 100%; }
+      h1 { font-size: 20px; }
+      button { min-height: 40px; }
+      th:nth-child(4), td:nth-child(4), th:nth-child(6), td:nth-child(6) { display: none; }
+      table { min-width: 680px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>drink-music M2 播放器 UI 原型</h1>
+
+    <section class="card">
+      <div class="banner search">正在搜索，请耐心等待结果返回...</div>
+      <div class="banner download">正在处理 1 个下载任务，请勿关闭窗口</div>
+      <div class="row">
+        <input type="text" value="夜曲" aria-label="关键词" />
+        <button class="secondary">搜索中...</button>
+        <span style="font-size:13px;color:#6b7280">正在搜索，请稍候</span>
+      </div>
+      <div class="chips">
+        <span class="chip">QQMusicClient</span>
+        <span class="chip">KuwoMusicClient</span>
+        <span class="chip">NeteaseMusicClient</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 10px">搜索结果</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>source</th>
+              <th>song_name</th>
+              <th>singers</th>
+              <th>album</th>
+              <th>试听</th>
+              <th>下载</th>
+            </tr>
+          </thead>
+          <tbody id="resultBody">
+            <tr data-id="1" class="active">
+              <td>NeteaseMusicClient</td>
+              <td>夜曲</td>
+              <td>周杰伦</td>
+              <td>十一月的萧邦</td>
+              <td>
+                <button class="secondary play-btn">暂停</button>
+                <span class="status s-playing">播放中</span>
+              </td>
+              <td><button>下载</button></td>
+            </tr>
+            <tr data-id="2">
+              <td>QQMusicClient</td>
+              <td>稻香</td>
+              <td>周杰伦</td>
+              <td>魔杰座</td>
+              <td>
+                <button class="secondary play-btn">播放</button>
+                <span class="status s-idle">待播放</span>
+              </td>
+              <td><button>下载</button></td>
+            </tr>
+            <tr data-id="3">
+              <td>KuwoMusicClient</td>
+              <td>晴天</td>
+              <td>周杰伦</td>
+              <td>叶惠美</td>
+              <td>
+                <button class="secondary play-btn">播放</button>
+                <span class="status s-error">失败</span>
+              </td>
+              <td><button>下载</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:8px;color:#b42318;font-size:12px">示例错误：该音源暂不支持在线播放，可先下载</div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 10px">下载任务</h3>
+      <div class="download-item">
+        task_1744243200000 · 下载中 · 45%<br>
+        <span style="color:#6b7280">/Users/demo/Music/夜曲.mp3</span>
+      </div>
+      <div class="download-item">
+        task_1744243300000 · 已完成 · 100%<br>
+        <span style="color:#6b7280">/Users/demo/Music/稻香.mp3</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="player-bar" role="region" aria-label="播放器">
+    <div class="player-inner">
+      <div class="track-info">
+        <div class="cover" aria-hidden="true"></div>
+        <div class="track-meta">
+          <div class="track-title" id="trackTitle">夜曲</div>
+          <div class="track-sub" id="trackSub">周杰伦 · NeteaseMusicClient · 播放中</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="icon-btn primary" id="btnMain" aria-label="暂停">
+          <svg id="iconPause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14"></rect><rect x="14" y="5" width="4" height="14"></rect></svg>
+          <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><path d="M8 5v14l11-7z"></path></svg>
+        </button>
+        <button class="icon-btn" id="btnStop" aria-label="停止">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12"></rect></svg>
+        </button>
+        <button class="icon-btn warn" id="btnRetry" style="display:none" aria-label="继续播放">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.3 10H3l3.6 4L10 15H7.8A4.2 4.2 0 1 0 12 7.8V5z"></path></svg>
+        </button>
+      </div>
+      <div>
+        <div class="progress" id="progressText">01:12 / 03:35</div>
+        <div class="bar"><div id="barFill"></div></div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const rows = [...document.querySelectorAll('#resultBody tr')];
+    const btnMain = document.getElementById('btnMain');
+    const btnStop = document.getElementById('btnStop');
+    const btnRetry = document.getElementById('btnRetry');
+    const iconPause = document.getElementById('iconPause');
+    const iconPlay = document.getElementById('iconPlay');
+    const trackTitle = document.getElementById('trackTitle');
+    const trackSub = document.getElementById('trackSub');
+    const barFill = document.getElementById('barFill');
+    let state = 'playing';
+
+    function setPlayerState(next, title, source, singer) {
+      state = next;
+      trackTitle.textContent = title || '未播放';
+
+      if (next === 'playing') {
+        trackSub.textContent = `${singer || '-'} · ${source || '-'} · 播放中`;
+        iconPause.style.display = 'block';
+        iconPlay.style.display = 'none';
+        btnMain.setAttribute('aria-label', '暂停');
+        btnMain.disabled = false;
+        btnRetry.style.display = 'none';
+      } else if (next === 'paused') {
+        trackSub.textContent = `${singer || '-'} · ${source || '-'} · 已暂停`;
+        iconPause.style.display = 'none';
+        iconPlay.style.display = 'block';
+        btnMain.setAttribute('aria-label', '播放');
+        btnMain.disabled = false;
+        btnRetry.style.display = 'none';
+      } else if (next === 'buffering') {
+        trackSub.textContent = `${singer || '-'} · ${source || '-'} · 正在缓冲，请稍候`;
+        iconPause.style.display = 'none';
+        iconPlay.style.display = 'block';
+        btnMain.setAttribute('aria-label', '缓冲中');
+        btnMain.disabled = true;
+        btnRetry.style.display = 'none';
+      } else if (next === 'error') {
+        trackSub.textContent = `${singer || '-'} · ${source || '-'} · 播放启动失败，请点击继续播放`;
+        iconPause.style.display = 'none';
+        iconPlay.style.display = 'block';
+        btnMain.setAttribute('aria-label', '播放');
+        btnMain.disabled = false;
+        btnRetry.style.display = 'inline-block';
+      } else {
+        trackSub.textContent = '未播放';
+        iconPause.style.display = 'none';
+        iconPlay.style.display = 'block';
+        btnMain.setAttribute('aria-label', '播放');
+        btnMain.disabled = true;
+        btnRetry.style.display = 'none';
+      }
+    }
+
+    function setActiveRow(target) {
+      rows.forEach((r) => {
+        r.classList.remove('active');
+        const badge = r.querySelector('.status');
+        const btn = r.querySelector('.play-btn');
+        if (!badge || !btn) return;
+        badge.className = 'status s-idle';
+        badge.textContent = '待播放';
+        btn.textContent = '播放';
+      });
+
+      target.classList.add('active');
+      const badge = target.querySelector('.status');
+      const btn = target.querySelector('.play-btn');
+      badge.className = 'status s-buffering';
+      badge.textContent = '缓冲中';
+      btn.textContent = '缓冲中...';
+      btn.disabled = true;
+
+      const tds = target.querySelectorAll('td');
+      const source = tds[0].textContent.trim();
+      const song = tds[1].textContent.trim();
+      const singer = tds[2].textContent.trim();
+      setPlayerState('buffering', song, source, singer);
+
+      setTimeout(() => {
+        badge.className = 'status s-playing';
+        badge.textContent = '播放中';
+        btn.textContent = '暂停';
+        btn.disabled = false;
+        setPlayerState('playing', song, source, singer);
+      }, 900);
+    }
+
+    rows.forEach((r) => {
+      r.querySelector('.play-btn').addEventListener('click', () => {
+        if (r.classList.contains('active') && state === 'playing') {
+          setPlayerState('paused', trackTitle.textContent, r.children[0].textContent.trim(), r.children[2].textContent.trim());
+          r.querySelector('.play-btn').textContent = '播放';
+          r.querySelector('.status').className = 'status s-idle';
+          r.querySelector('.status').textContent = '已暂停';
+          return;
+        }
+        setActiveRow(r);
+      });
+    });
+
+    btnMain.addEventListener('click', () => {
+      if (state === 'playing') {
+        setPlayerState('paused', trackTitle.textContent, 'NeteaseMusicClient', '周杰伦');
+      } else if (state === 'paused') {
+        setPlayerState('playing', trackTitle.textContent, 'NeteaseMusicClient', '周杰伦');
+      }
+    });
+
+    btnStop.addEventListener('click', () => {
+      rows.forEach((r) => r.classList.remove('active'));
+      setPlayerState('idle');
+      barFill.style.width = '0%';
+    });
+
+    btnRetry.addEventListener('click', () => {
+      setPlayerState('buffering', trackTitle.textContent, 'KuwoMusicClient', '周杰伦');
+      setTimeout(() => setPlayerState('playing', trackTitle.textContent, 'KuwoMusicClient', '周杰伦'), 900);
+    });
+
+    // Prototype animation: fake progress
+    setInterval(() => {
+      if (state !== 'playing') return;
+      const current = parseFloat(barFill.style.width || '34');
+      const next = current >= 100 ? 0 : current + 0.4;
+      barFill.style.width = `${next}%`;
+    }, 1000);
+  </script>
+</body>
+</html>
