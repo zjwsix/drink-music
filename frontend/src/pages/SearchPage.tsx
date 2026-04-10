@@ -1,30 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { RuntimeInfo, runtimeInfo } from "../api/tauriApi";
 import { DownloadPanel } from "../components/DownloadPanel";
 import { ResultTable } from "../components/ResultTable";
 import { SearchForm } from "../components/SearchForm";
 import { taskStore } from "../store/taskStore";
 
-const DEBUG_BUILD = "debug-build-2026-04-09-22:00";
-
 export function SearchPage() {
   const [, setVersion] = useState(0);
-  const [rt, setRt] = useState<RuntimeInfo | null>(null);
 
   useEffect(() => {
     const onDebugLog = () => setVersion((v) => v + 1);
     window.addEventListener("drink-music-debug-log", onDebugLog);
 
-    taskStore.pushDebug("SearchPage mounted", { build: DEBUG_BUILD });
+    taskStore.pushDebug("SearchPage mounted");
     taskStore.bindEvents().catch((err) => taskStore.pushDebug("bindEvents failed", err));
-    runtimeInfo()
-      .then((info) => {
-        setRt(info);
-        taskStore.pushDebug("runtime_info loaded", info);
-      })
-      .catch((err) => taskStore.pushDebug("runtime_info failed", err));
-
     setVersion((v) => v + 1);
+
     return () => window.removeEventListener("drink-music-debug-log", onDebugLog);
   }, []);
 
@@ -52,26 +42,25 @@ export function SearchPage() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
-      <h2>drink-music</h2>
-      <div style={{ color: "#fff", background: "#c0392b", padding: "8px 10px", fontWeight: 700 }}>
-        DEBUG BUILD MARKER: {DEBUG_BUILD}
-      </div>
-      <div style={{ marginTop: 8, marginBottom: 12, fontSize: 12 }}>
-        runtime_info: {rt ? JSON.stringify(rt) : "loading..."}
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column", padding: 16, boxSizing: "border-box" }}>
+      <div style={{ flex: 1, overflow: "auto", paddingBottom: 12 }}>
+        <h2 style={{ marginTop: 0 }}>drink-music</h2>
+        <SearchForm onSearch={onSearch} />
+        {taskStore.error ? <div style={{ color: "red", marginTop: 8 }}>{taskStore.error}</div> : null}
+        <div style={{ marginTop: 10 }}>
+          <ResultTable items={taskStore.searchResults} onDownload={onDownload} />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <DownloadPanel tasks={[...taskStore.tasks.values()]} onCancel={onCancel} />
+        </div>
       </div>
 
-      <SearchForm onSearch={onSearch} />
-      {taskStore.error ? <div style={{ color: "red" }}>{taskStore.error}</div> : null}
-      <ResultTable items={taskStore.searchResults} onDownload={onDownload} />
-      <DownloadPanel tasks={[...taskStore.tasks.values()]} onCancel={onCancel} />
-
-      <div style={{ marginTop: 16 }}>
-        <h3>Debug Logs</h3>
+      <div style={{ borderTop: "1px solid #ddd", paddingTop: 10 }}>
+        <h3 style={{ margin: "0 0 8px 0" }}>运行日志</h3>
         <div
           style={{
-            background: "#111",
-            color: "#0f0",
+            background: "#101317",
+            color: "#98ff98",
             padding: 10,
             height: 180,
             overflow: "auto",
@@ -80,7 +69,7 @@ export function SearchPage() {
             whiteSpace: "pre-wrap",
           }}
         >
-          {taskStore.debugLogs.length ? taskStore.debugLogs.join("\n") : "No logs yet"}
+          {taskStore.debugLogs.length ? taskStore.debugLogs.join("\n") : "暂无日志"}
         </div>
       </div>
     </div>
