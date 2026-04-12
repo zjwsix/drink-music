@@ -1,8 +1,10 @@
 ﻿import React, { useEffect, useState } from "react";
 import { DownloadPanel } from "../components/DownloadPanel";
+import { PlaylistPanel } from "../components/PlaylistPanel";
 import { PlayerBar } from "../components/PlayerBar";
 import { ResultTable } from "../components/ResultTable";
 import { SearchForm } from "../components/SearchForm";
+import { playlistStore } from "../store/playlistStore";
 import { playerStore } from "../store/playerStore";
 import { STORE_CHANGED_EVENT } from "../store/events";
 import { taskStore } from "../store/taskStore";
@@ -17,6 +19,7 @@ export function SearchPage() {
     taskStore.pushDebug("SearchPage mounted");
     playerStore.initMetrics();
     taskStore.bindEvents().catch((err) => taskStore.pushDebug("bindEvents failed", err));
+    playlistStore.init().catch((err) => taskStore.pushDebug("playlist init failed", err));
     setVersion((v) => v + 1);
 
     return () => window.removeEventListener(STORE_CHANGED_EVENT, onStoreChanged);
@@ -43,6 +46,27 @@ export function SearchPage() {
     await taskStore.doCancel(taskId);
   };
 
+  const onCreatePlaylist = async () => {
+    const name = window.prompt("新歌单名称", "我的新歌单");
+    if (!name || !name.trim()) return;
+    await playlistStore.createPlaylist(name.trim());
+  };
+
+  const onRenamePlaylist = async () => {
+    const current = playlistStore.playlists.find((p) => p.id === playlistStore.selectedPlaylistId);
+    if (!current) return;
+    const name = window.prompt("重命名歌单", current.name);
+    if (!name || !name.trim()) return;
+    await playlistStore.renameSelected(name.trim());
+  };
+
+  const onDeletePlaylist = async () => {
+    const current = playlistStore.playlists.find((p) => p.id === playlistStore.selectedPlaylistId);
+    if (!current) return;
+    if (!window.confirm(`确认删除歌单「${current.name}」吗？`)) return;
+    await playlistStore.deleteSelected();
+  };
+
   const taskList = [...taskStore.tasks.values()];
   const activeDownloadCount = taskList.filter((t) => t.status === "Pending" || t.status === "Running").length;
 
@@ -62,11 +86,28 @@ export function SearchPage() {
         <SearchForm onSearch={onSearch} loading={taskStore.loading} />
         {taskStore.error ? <div style={{ color: "red", marginTop: 8 }}>{taskStore.error}</div> : null}
 
-        <div style={{ marginTop: 10 }}>
+        <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "280px 1fr", gap: 12 }}>
+          <PlaylistPanel
+            playlists={playlistStore.playlists}
+            selectedPlaylistId={playlistStore.selectedPlaylistId}
+            tracks={playlistStore.tracks}
+            loading={playlistStore.loading}
+            error={playlistStore.error}
+            onSelect={(playlistId) => void playlistStore.selectPlaylist(playlistId)}
+            onCreate={() => void onCreatePlaylist()}
+            onRename={() => void onRenamePlaylist()}
+            onDelete={() => void onDeletePlaylist()}
+            onRemoveTrack={(trackUid) => void playlistStore.removeTrackFromSelected(trackUid)}
+            onMoveTrack={(trackUid, toIndex) => void playlistStore.moveTrackInSelected(trackUid, toIndex)}
+            onPlayTrack={(item) => void playerStore.play(item)}
+          />
+
           <ResultTable
             items={taskStore.searchResults}
             onDownload={onDownload}
             onTogglePlay={(item) => playerStore.toggle(item)}
+            onAddToPlaylist={(playlistId, item) => void playlistStore.addTrackToPlaylist(playlistId, item)}
+            playlists={playlistStore.playlists}
             getPlayStatus={(item) => playerStore.statusForItem(item)}
             disableDownload={taskStore.loading}
           />
@@ -95,6 +136,25 @@ export function SearchPage() {
         </div>
       </div>
 
+      {playlistStore.toast ? (
+        <div
+          style={{
+            position: "fixed",
+            right: 16,
+            bottom: 130,
+            zIndex: 150,
+            background: "#0f172a",
+            color: "#fff",
+            borderRadius: 8,
+            padding: "9px 12px",
+            fontSize: 13,
+            boxShadow: "0 8px 20px rgba(15,23,42,.3)",
+          }}
+        >
+          {playlistStore.toast}
+        </div>
+      ) : null}
+
       <PlayerBar
         state={{
           status: playerStore.status,
@@ -105,6 +165,8 @@ export function SearchPage() {
           errorCode: playerStore.errorCode,
           errorMessage: playerStore.errorMessage,
           probeMessage: playerStore.probeMessage,
+          lyricStatus: playerStore.lyricStatus,
+          lyricLines: playerStore.lyricLines,
         }}
       />
     </div>

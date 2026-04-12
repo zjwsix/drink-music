@@ -1,9 +1,9 @@
-﻿use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader};
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
-#[cfg(target_os = "windows")]
-use std::os::windows::process::CommandExt;
 
 use encoding_rs::GBK;
 use wait_timeout::ChildExt;
@@ -62,7 +62,11 @@ fn worker_exec() -> WorkerExec {
     }
 }
 
-fn build_sidecar_command(worker: WorkerExec, action: &str, payload: &str) -> Result<Command, AppError> {
+fn build_sidecar_command(
+    worker: WorkerExec,
+    action: &str,
+    payload: &str,
+) -> Result<Command, AppError> {
     let mut cmd = match worker {
         WorkerExec::Exe(path) => {
             if !path.exists() {
@@ -102,7 +106,10 @@ fn spawn_sidecar(action: &str, payload: String) -> Result<Child, AppError> {
         .spawn()
         .map_err(|e| AppError::SidecarLaunchFailed(e.to_string()));
     if let Ok(child) = primary_spawn {
-        eprintln!("[drink-music][sidecar] launched via primary executor action={}", action);
+        eprintln!(
+            "[drink-music][sidecar] launched via primary executor action={}",
+            action
+        );
         return Ok(child);
     }
 
@@ -120,7 +127,10 @@ fn spawn_sidecar(action: &str, payload: String) -> Result<Child, AppError> {
             .spawn()
             .map_err(|e| AppError::SidecarLaunchFailed(e.to_string()));
         if let Ok(child) = fallback_spawn {
-            eprintln!("[drink-music][sidecar] launched via python fallback action={}", action);
+            eprintln!(
+                "[drink-music][sidecar] launched via python fallback action={}",
+                action
+            );
             return Ok(child);
         }
     }
@@ -142,9 +152,16 @@ pub fn run_search(envelope: Envelope<SearchRequest>) -> Result<ApiResponse<Searc
     let timeout_sec = envelope
         .payload
         .timeout_sec
-        .and_then(|v| if (5..=120).contains(&v) { Some(v as u64) } else { None })
+        .and_then(|v| {
+            if (5..=120).contains(&v) {
+                Some(v as u64)
+            } else {
+                None
+            }
+        })
         .unwrap_or(20);
-    let payload = serde_json::to_string(&envelope).map_err(|e| AppError::Internal(e.to_string()))?;
+    let payload =
+        serde_json::to_string(&envelope).map_err(|e| AppError::Internal(e.to_string()))?;
 
     let mut child = spawn_sidecar("search", payload)?;
 
@@ -223,7 +240,9 @@ pub fn read_download_events(child: &mut Child) -> Result<Vec<DownloadEvent>, App
         events.push(event);
     }
 
-    let status = child.wait().map_err(|e| AppError::Internal(e.to_string()))?;
+    let status = child
+        .wait()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
     if let Some(mut stderr) = child.stderr.take() {
         use std::io::Read;
         let mut buf = String::new();
@@ -237,5 +256,3 @@ pub fn read_download_events(child: &mut Child) -> Result<Vec<DownloadEvent>, App
 
     Ok(events)
 }
-
-

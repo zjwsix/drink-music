@@ -1,4 +1,4 @@
-﻿use serde::Serialize;
+use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Serialize, Clone)]
@@ -26,12 +26,30 @@ pub enum AppError {
 impl AppError {
     pub fn payload(&self) -> ErrorPayload {
         match self {
-            AppError::SidecarNotFound => ErrorPayload { code: "SIDECAR_NOT_FOUND".into(), message: self.to_string() },
-            AppError::SidecarLaunchFailed(_) => ErrorPayload { code: "SIDECAR_LAUNCH_FAILED".into(), message: self.to_string() },
-            AppError::SidecarExitAbnormal => ErrorPayload { code: "SIDECAR_EXIT_ABNORMAL".into(), message: self.to_string() },
-            AppError::ProtocolError(_) => ErrorPayload { code: "PROTOCOL_ERROR".into(), message: self.to_string() },
-            AppError::Business { code, message } => ErrorPayload { code: code.clone(), message: message.clone() },
-            AppError::Internal(_) => ErrorPayload { code: "INTERNAL_ERROR".into(), message: self.to_string() },
+            AppError::SidecarNotFound => ErrorPayload {
+                code: "SIDECAR_NOT_FOUND".into(),
+                message: self.to_string(),
+            },
+            AppError::SidecarLaunchFailed(_) => ErrorPayload {
+                code: "SIDECAR_LAUNCH_FAILED".into(),
+                message: self.to_string(),
+            },
+            AppError::SidecarExitAbnormal => ErrorPayload {
+                code: "SIDECAR_EXIT_ABNORMAL".into(),
+                message: self.to_string(),
+            },
+            AppError::ProtocolError(_) => ErrorPayload {
+                code: "PROTOCOL_ERROR".into(),
+                message: self.to_string(),
+            },
+            AppError::Business { code, message } => ErrorPayload {
+                code: code.clone(),
+                message: message.clone(),
+            },
+            AppError::Internal(_) => ErrorPayload {
+                code: "INTERNAL_ERROR".into(),
+                message: self.to_string(),
+            },
         }
     }
 }

@@ -8,6 +8,7 @@
 - UI 原型基线：`M2-player-ui-prototype.html`
 
 目标：在 M1 基础上实现“搜索结果在线试听（边缓冲边播）”，并保证与现有搜索/下载能力并行稳定。
+补充：M2 第二小阶段新增“歌词同步展示 + 歌曲详情弹层（封面点击打开）”。
 
 ## 1. 项目基线与边界
 
@@ -26,11 +27,13 @@ In Scope:
 - 搜索结果播放/暂停/切歌
 - 全局迷你播放器
 - 播放状态与错误反馈
+- 歌词展示（有歌词则随播放同步，无歌词不展示歌词时间轴）
+- 点击播放区封面打开歌曲详情弹层，默认展示歌词
 
 Out of Scope:
 - 本地文件读取播放
 - 播放列表/收藏/历史
-- 歌词滚动/音效增强
+- 音效增强
 
 ## 2. 方案选型与开源参考
 
@@ -56,10 +59,11 @@ Out of Scope:
 - `frontend/src/store/playerStore.ts`
 - `frontend/src/services/audioEngine.ts`
 - `frontend/src/components/PlayerBar.tsx`
+- `frontend/src/services/lyricService.ts`（歌词加载与 LRC 解析）
 
 ### 3.2 现有模块改造
 - `frontend/src/components/ResultTable.tsx`：行内播放控制与状态
-- `frontend/src/pages/SearchPage.tsx`：挂载底部 PlayerBar
+- `frontend/src/pages/SearchPage.tsx`：挂载底部 PlayerBar + 透传歌词状态
 - `frontend/src/store/taskStore.ts`：保持下载职责不变
 
 重新搜索后的播放行为约束：
@@ -78,6 +82,30 @@ Out of Scope:
 - M2.1 不改 Rust/sidecar 播放协议。
 - 仅使用搜索结果既有 `download_url`。
 - M2.2/M2.3 视数据结果决定是否新增 Tauri 播放相关 command（例如流代理/播放 URL 解析）。
+- 歌词能力当前全部在前端实现，不新增 Rust/sidecar 协议字段。
+
+### 3.5 歌词解析策略（M2 第二小阶段）
+- 解析优先级（从高到低）：
+1. 搜索结果 `item.raw` 内嵌歌词文本字段：`lyric/lyrics/lrc/...`
+2. 搜索结果 `item.raw` 歌词 URL 字段：`lyric_url/lrc_url/...`
+3. 由 `download_url` 推导外置同名 `.lrc` 并请求
+4. FLAC 内嵌歌词解析：读取音频头部并解析 `VORBIS_COMMENT`
+
+- LRC 解析规则：
+1. 支持多时间标签同一行（如 `[00:10.00][00:20.00]...`）
+2. 按时间升序排序并去重
+3. 仅当存在有效时间标签时进入“同步歌词”模式
+
+- FLAC 内嵌歌词规则：
+1. 通过 `Range: bytes=0-262143` 读取头部数据
+2. 解析 `fLaC` metadata blocks，定位 block type `4` (`VORBIS_COMMENT`)
+3. 提取字段：`LYRICS/LYRIC/LRC/SYNCEDLYRICS/UNSYNCEDLYRICS/...`
+4. 提取文本复用 LRC 解析器；无时间标签则视为“无可同步歌词”
+
+- 失败降级：
+1. 任一歌词来源失败不影响播放主链路
+2. 进入 `lyricStatus=empty/error`，详情弹层仅展示歌曲信息
+3. 不显示歌词时间轴样式，避免误导
 
 ## 4. 播放器状态机与时序
 
@@ -87,6 +115,13 @@ Out of Scope:
 - `playing`
 - `paused`
 - `error`
+
+歌词子状态（并行）：
+- `lyric_idle`
+- `lyric_loading`
+- `lyric_ready`
+- `lyric_empty`
+- `lyric_error`
 
 ### 4.2 关键迁移
 - `PLAY(item)` -> `buffering`
@@ -170,6 +205,7 @@ Out of Scope:
 - 左：曲名/歌手/音源
 - 中：播放暂停/停止/重试（条件显示）
 - 右：进度条与时间（M2.1 可简化）
+- 左侧封面区域可点击，打开歌曲详情弹层（默认歌词视图）
 
 流式进度展示口径：
 - 若可获取总时长（`duration` 有效）：显示 `current / duration`，进度条可更新。
@@ -180,6 +216,21 @@ Out of Scope:
 - 桌面：三段式
 - 平板：两行
 - 手机：大点击区 + 精简信息
+
+### 7.7 歌曲详情弹层与歌词动效（新增）
+- 触发方式：点击底部播放器封面区域。
+- 默认内容：歌词区优先，其次歌曲元数据（歌名/歌手/专辑/时长）。
+- 同步机制：依据 `currentTimeSec` 计算当前激活歌词行，自动滚动到可视中心。
+- 动效要求：
+1. 当前行高亮（颜色/字重增强）
+2. 邻近行半透明过渡
+3. 使用 `opacity + transform` 过渡实现淡入淡出
+
+无歌词展示规范：
+- 当 `lyricStatus in (empty,error)` 或歌词无有效时间标签时：
+1. 不渲染歌词时间轴列表
+2. 仅展示歌曲详细信息卡片
+3. 底部状态文案提示“未检测到可用歌词”
 
 ### 7.5 防遮挡约束
 - 内容容器需预留 `padding-bottom >= PlayerBar高度 + 12px`
@@ -300,6 +351,12 @@ Out of Scope:
 - 播放进行中可继续输入搜索关键词并触发搜索
 - 播放进行中列表滚动与按钮点击无明显卡顿
 - 播放进行中可正常创建下载任务并接收下载进度事件
+8. 歌词与详情验收（新增）：
+- 点击底部封面可打开歌曲详情弹层
+- 有歌词时，歌词随播放时间同步高亮并自动滚动
+- 歌词行高亮切换具备淡入淡出效果
+- 无歌词（或解析失败）时不展示歌词时间轴，仅展示歌曲详情
+- FLAC 内嵌歌词样本（含 LRC 时间标签）可解析并同步展示
 
 ## 10. 实施顺序（设计结论）
 1. M2.1：直连播放最小闭环
@@ -312,3 +369,142 @@ Out of Scope:
 3. 是否确认 `playSessionId + 会话绑定重试定时器` 为竞态控制主机制
 4. 是否确认 `失败率20% + 超时率15%` 为升级阈值
 5. 是否确认 M2.2 探测及 `PROBE_UNAVAILABLE` 归类口径
+
+## 12. 歌单持久化设计（并入主文档）
+
+### 12.1 目标与范围
+- 目标：为 M2 歌单功能提供本地持久化能力，支持歌单与歌单内歌曲的增删改查。
+- 范围：
+1. 歌单实体持久化（新增、重命名、删除、列表查询）
+2. 搜索结果添加到指定歌单（去重、顺序维护）
+3. 歌单内歌曲列表查询与移除
+- 非范围：
+1. 云同步/跨设备同步
+2. 共享歌单
+3. 在线协同编辑
+
+### 12.2 技术选型结论
+- 方案：`Tauri(Rust) + SQLite` 本地数据库。
+- 前端策略：仅通过 `invoke` 调用 Rust 命令，不直接写本地文件。
+- 选型理由：
+1. 结构化数据 + 关系约束（playlist 与 tracks）天然适配 SQLite。
+2. 支持事务、索引、唯一约束，能稳定处理去重和顺序更新。
+3. 后续可扩展最近播放、收藏、标签与统计，不需要重做存储层。
+
+### 12.3 数据库位置与命名
+- 建议路径：`app_data_dir/drink-music/data/app.db`
+- 目录不存在时自动创建。
+- 首次启动自动初始化 schema。
+
+### 12.4 数据模型（v1）
+
+`playlists`：
+- `id` TEXT PRIMARY KEY
+- `name` TEXT NOT NULL
+- `created_at` INTEGER NOT NULL
+- `updated_at` INTEGER NOT NULL
+- `is_deleted` INTEGER NOT NULL DEFAULT 0
+- 约束：`CHECK(length(trim(name)) > 0)`
+- 索引：`idx_playlists_updated_at(updated_at DESC)`
+
+`playlist_tracks`：
+- `id` TEXT PRIMARY KEY
+- `playlist_id` TEXT NOT NULL
+- `track_uid` TEXT NOT NULL
+- `track_json` TEXT NOT NULL
+- `position` INTEGER NOT NULL
+- `created_at` INTEGER NOT NULL
+- 外键：`playlist_id -> playlists(id) ON DELETE CASCADE`
+- 唯一约束：`UNIQUE(playlist_id, track_uid)`
+- 索引：`idx_playlist_tracks_playlist_pos(playlist_id, position ASC)`
+
+### 12.5 DDL（初始化脚本）
+```sql
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS playlists (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  is_deleted INTEGER NOT NULL DEFAULT 0,
+  CHECK(length(trim(name)) > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_playlists_updated_at
+ON playlists(updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS playlist_tracks (
+  id TEXT PRIMARY KEY,
+  playlist_id TEXT NOT NULL,
+  track_uid TEXT NOT NULL,
+  track_json TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (playlist_id) REFERENCES playlists(id) ON DELETE CASCADE,
+  UNIQUE(playlist_id, track_uid)
+);
+
+CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist_pos
+ON playlist_tracks(playlist_id, position ASC);
+```
+
+### 12.6 关键字段口径
+- `track_uid`：`sha1(source + "|" + song_name + "|" + singers + "|" + album + "|" + download_url)`。
+- `track_json`：保存搜索结果 item 的完整快照（JSON 字符串）。
+- `position`：从 1 递增；新增默认追加到末尾。
+
+### 12.7 Rust 命令接口契约（Tauri invoke）
+歌单管理：
+1. `playlist_list() -> Playlist[]`
+2. `playlist_create(name: string) -> Playlist`
+3. `playlist_rename(id: string, name: string) -> Playlist`
+4. `playlist_delete(id: string) -> { id: string, deleted: true }`
+
+歌曲管理：
+1. `playlist_tracks(playlist_id: string) -> PlaylistTrack[]`
+2. `playlist_add_track(playlist_id: string, track_item: object) -> PlaylistTrack`
+3. `playlist_remove_track(playlist_id: string, track_uid: string) -> { removed: boolean }`
+
+批量（可选）：
+1. `playlist_add_tracks(playlist_id: string, track_items: object[]) -> { added: number, duplicated: number }`
+
+### 12.8 错误码约定
+- `PLAYLIST_INVALID_PARAM`
+- `PLAYLIST_NOT_FOUND`
+- `PLAYLIST_NAME_CONFLICT`（若启用同名冲突规则）
+- `PLAYLIST_TRACK_DUPLICATED`
+- `PLAYLIST_DB_ERROR`
+
+用户文案建议：
+- 重复添加：`该歌曲已在歌单中`
+- 重命名为空：`歌单名称不能为空`
+- 数据库异常：`歌单保存失败，请重试`
+
+### 12.9 事务与一致性策略
+- 所有写操作必须事务化：新建、重命名、删除、添加歌曲、移除歌曲。
+- 删除歌单依赖外键级联清理 `playlist_tracks`。
+- `playlist_add_track` 使用查重写入或 `INSERT OR IGNORE + 结果判断`。
+
+### 12.10 命名校验
+- `name = trim(name)`
+- 长度范围：`1..=64`
+- 保留常规字符，仅过滤不可见控制字符。
+
+### 12.11 迁移与版本策略
+- 新增 `app_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)`。
+- 保存 `schema_version=1`。
+- 启动时读取版本并按序执行迁移脚本。
+
+### 12.12 前端接入口径
+- 搜索结果行右键：`添加到歌单 -> 指定歌单`。
+- 成功 toast：`已添加到歌单「xxx」`。
+- 重复 toast：`该歌曲已在歌单中`（不视为失败）。
+- 页面初始化先拉歌单列表并缓存到前端 store。
+
+### 12.13 验收清单
+- [ ] 新建/重命名/删除歌单可持久化，重启后仍在。
+- [ ] 右键添加歌曲到歌单成功，重启后仍可见。
+- [ ] 同一歌曲重复添加被拦截且提示明确。
+- [ ] 删除歌单后其歌曲记录被级联清理。
+- [ ] 数据库异常时 UI 不崩溃并有错误提示。

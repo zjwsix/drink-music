@@ -1,4 +1,5 @@
 import { audioEngine } from "../services/audioEngine";
+import { LyricLine, loadLyrics } from "../services/lyricService";
 import { probePlaybackUrl } from "../services/probeService";
 import { emitStoreChanged } from "./events";
 import { playMetricsStore } from "./playMetricsStore";
@@ -14,6 +15,7 @@ export type PlayItem = {
   download_url?: string;
   raw?: Record<string, unknown>;
 };
+export type LyricStatus = "idle" | "loading" | "ready" | "empty" | "error";
 
 const BUFFERING_TIMEOUT_DEFAULT_MS = 8000;
 const BUFFERING_TIMEOUT_MIN_MS = 5000;
@@ -79,6 +81,10 @@ export const playerStore = {
   sessionMarkedSuccess: false,
   sessionMarkedError: false,
   sourceErrorStreak: {} as Record<string, number>,
+  lyricStatus: "idle" as LyricStatus,
+  lyricLines: [] as LyricLine[],
+  lyricSource: "",
+  lyricMessage: "",
 
   notify() {
     emitStoreChanged();
@@ -147,6 +153,43 @@ export const playerStore = {
     this.probeMessage = "";
   },
 
+  resetLyrics() {
+    this.lyricStatus = "idle";
+    this.lyricLines = [];
+    this.lyricSource = "";
+    this.lyricMessage = "";
+  },
+
+  async loadLyricsForSession(sessionId: number, item: PlayItem | null) {
+    if (!item) {
+      this.resetLyrics();
+      this.notify();
+      return;
+    }
+    this.lyricStatus = "loading";
+    this.lyricLines = [];
+    this.lyricSource = "";
+    this.lyricMessage = "";
+    this.notify();
+
+    try {
+      const result = await loadLyrics({ download_url: item.download_url, raw: item.raw });
+      if (sessionId !== this.playSessionId || !this.isSameItem(item, this.currentItem)) return;
+      this.lyricStatus = result.status;
+      this.lyricLines = result.lines;
+      this.lyricSource = result.source;
+      this.lyricMessage = result.message;
+      this.notify();
+    } catch (e: unknown) {
+      if (sessionId !== this.playSessionId || !this.isSameItem(item, this.currentItem)) return;
+      this.lyricStatus = "error";
+      this.lyricLines = [];
+      this.lyricSource = "error";
+      this.lyricMessage = String(e || "load lyrics failed");
+      this.notify();
+    }
+  },
+
   markSourceSuccess(item: PlayItem | null) {
     const source = this.sourceOf(item);
     this.sourceErrorStreak[source] = 0;
@@ -201,12 +244,14 @@ export const playerStore = {
     this.currentItem = item;
     this.currentCoverUrl = pickCoverUrl(item);
     this.resetTimeByItem(item);
+    this.resetLyrics();
     this.clearErrorFlags();
     this.setStatus("buffering");
     playMetricsStore.addAttempt(this.sourceOf(item));
     this.notify();
 
     const sid = this.playSessionId;
+    void this.loadLyricsForSession(sid, item);
     audioEngine.bindSession(sid, {
       onBuffering: (sessionId) => {
         if (sessionId !== this.playSessionId) return;
@@ -288,6 +333,7 @@ export const playerStore = {
     this.currentTimeSec = 0;
     this.durationSec = NaN;
     this.lastProgressUiTs = 0;
+    this.resetLyrics();
     this.clearErrorFlags();
     this.notify();
   },

@@ -11,6 +11,8 @@ thiserror = "1"
 uuid = { version = "1", features = ["v4"] }
 wait-timeout = "0.2"
 encoding_rs = "0.8"
+rusqlite = { version = "0.31", features = ["bundled"] }
+sha1 = "0.10"
 
 [features]
 default = ["custom-protocol"]

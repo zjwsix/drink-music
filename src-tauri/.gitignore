@@ -2,3 +2,4 @@
 node_modules/
 target/
 musicdl_outputs/
+bin/

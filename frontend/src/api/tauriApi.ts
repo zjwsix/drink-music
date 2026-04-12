@@ -24,6 +24,22 @@ export interface RuntimeInfo {
   current_dir: string;
 }
 
+export interface Playlist {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface PlaylistTrack {
+  id: string;
+  playlist_id: string;
+  track_uid: string;
+  track_json: any;
+  position: number;
+  created_at: number;
+}
+
 function debugLog(scope: string, message: string, data?: unknown) {
   const ts = new Date().toISOString();
   if (data === undefined) {
@@ -89,6 +105,110 @@ export function runtimeInfo() {
     })
     .catch((err) => {
       debugLog("ipc", "invoke runtime_info error", err);
+      throw err;
+    });
+}
+
+export function playlistList() {
+  debugLog("ipc", "invoke playlist_list request");
+  return invoke<Playlist[]>("playlist_list")
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_list response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_list error", err);
+      throw err;
+    });
+}
+
+export function playlistCreate(name: string) {
+  debugLog("ipc", "invoke playlist_create request", { name });
+  return invoke<Playlist>("playlist_create", { name })
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_create response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_create error", err);
+      throw err;
+    });
+}
+
+export function playlistRename(id: string, name: string) {
+  debugLog("ipc", "invoke playlist_rename request", { id, name });
+  return invoke<Playlist>("playlist_rename", { id, name })
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_rename response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_rename error", err);
+      throw err;
+    });
+}
+
+export function playlistDelete(id: string) {
+  debugLog("ipc", "invoke playlist_delete request", { id });
+  return invoke<{ id: string; deleted: boolean }>("playlist_delete", { id })
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_delete response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_delete error", err);
+      throw err;
+    });
+}
+
+export function playlistTracks(playlistId: string) {
+  debugLog("ipc", "invoke playlist_tracks request", { playlistId });
+  return invoke<PlaylistTrack[]>("playlist_tracks", { playlistId })
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_tracks response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_tracks error", err);
+      throw err;
+    });
+}
+
+export function playlistAddTrack(playlistId: string, trackItem: any) {
+  debugLog("ipc", "invoke playlist_add_track request", { playlistId });
+  return invoke<PlaylistTrack>("playlist_add_track", { playlistId, trackItem })
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_add_track response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_add_track error", err);
+      throw err;
+    });
+}
+
+export function playlistRemoveTrack(playlistId: string, trackUid: string) {
+  debugLog("ipc", "invoke playlist_remove_track request", { playlistId, trackUid });
+  return invoke<{ removed: boolean }>("playlist_remove_track", { playlistId, trackUid })
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_remove_track response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_remove_track error", err);
+      throw err;
+    });
+}
+
+export function playlistMoveTrack(playlistId: string, trackUid: string, toIndex: number) {
+  debugLog("ipc", "invoke playlist_move_track request", { playlistId, trackUid, toIndex });
+  return invoke<{ moved: boolean }>("playlist_move_track", { playlistId, trackUid, toIndex })
+    .then((resp) => {
+      debugLog("ipc", "invoke playlist_move_track response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke playlist_move_track error", err);
       throw err;
     });
 }

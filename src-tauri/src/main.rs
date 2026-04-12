@@ -4,6 +4,10 @@ mod services;
 mod state;
 
 use commands::download::{cancel_download, start_download};
+use commands::playlist::{
+    playlist_add_track, playlist_create, playlist_delete, playlist_list, playlist_move_track,
+    playlist_remove_track, playlist_rename, playlist_tracks,
+};
 use commands::runtime::runtime_info;
 use commands::search::search_music;
 use state::task_manager::TaskManager;
@@ -15,7 +19,15 @@ fn main() {
             search_music,
             start_download,
             cancel_download,
-            runtime_info
+            runtime_info,
+            playlist_list,
+            playlist_create,
+            playlist_rename,
+            playlist_delete,
+            playlist_tracks,
+            playlist_add_track,
+            playlist_remove_track,
+            playlist_move_track
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

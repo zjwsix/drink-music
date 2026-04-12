@@ -130,6 +130,90 @@
       background: #fbfcfd;
     }
 
+    .split {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .playlist-toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .playlist-list { margin-top: 10px; display: grid; gap: 6px; }
+    .playlist-item {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .playlist-item.active {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1e3a8a;
+    }
+    .playlist-count { color: #64748b; font-size: 12px; }
+
+    .context-menu {
+      position: fixed;
+      min-width: 188px;
+      background: #fff;
+      border: 1px solid #d8dde5;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+      padding: 6px;
+      z-index: 160;
+      display: none;
+    }
+    .menu-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: #111827;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .menu-item:hover { background: #f3f4f6; }
+    .submenu {
+      position: absolute;
+      left: calc(100% - 4px);
+      top: 6px;
+      min-width: 176px;
+      background: #fff;
+      border: 1px solid #d8dde5;
+      border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
+      padding: 6px;
+      display: none;
+    }
+    .context-menu.open-submenu .submenu { display: block; }
+
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: calc(var(--player-h) + 18px);
+      background: #0f172a;
+      color: #fff;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all .22s ease;
+      z-index: 170;
+      pointer-events: none;
+    }
+    .toast.show { opacity: .95; transform: translateY(0); }
+
     .player-bar {
       position: fixed;
       left: 0;
@@ -233,6 +317,7 @@
 
     @media (max-width: 900px) {
       :root { --player-h: 110px; }
+      .split { grid-template-columns: 1fr; }
       .player-inner {
         grid-template-columns: 1fr;
         grid-template-rows: auto auto;
@@ -269,58 +354,72 @@
       </div>
     </section>
 
-    <section class="card">
-      <h3 style="margin:0 0 10px">搜索结果</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>source</th>
-              <th>song_name</th>
-              <th>singers</th>
-              <th>album</th>
-              <th>试听</th>
-              <th>下载</th>
-            </tr>
-          </thead>
-          <tbody id="resultBody">
-            <tr data-id="1" class="active">
-              <td>NeteaseMusicClient</td>
-              <td>夜曲</td>
-              <td>周杰伦</td>
-              <td>十一月的萧邦</td>
-              <td>
-                <button class="secondary play-btn">暂停</button>
-                <span class="status s-playing">播放中</span>
-              </td>
-              <td><button>下载</button></td>
-            </tr>
-            <tr data-id="2">
-              <td>QQMusicClient</td>
-              <td>稻香</td>
-              <td>周杰伦</td>
-              <td>魔杰座</td>
-              <td>
-                <button class="secondary play-btn">播放</button>
-                <span class="status s-idle">待播放</span>
-              </td>
-              <td><button>下载</button></td>
-            </tr>
-            <tr data-id="3">
-              <td>KuwoMusicClient</td>
-              <td>晴天</td>
-              <td>周杰伦</td>
-              <td>叶惠美</td>
-              <td>
-                <button class="secondary play-btn">播放</button>
-                <span class="status s-error">失败</span>
-              </td>
-              <td><button>下载</button></td>
-            </tr>
-          </tbody>
-        </table>
+    <section class="split">
+      <div class="card">
+        <h3 style="margin:0 0 10px">歌单</h3>
+        <div class="playlist-toolbar">
+          <button id="btnPlaylistAdd">新建歌单</button>
+          <button class="secondary" id="btnPlaylistRename">重命名</button>
+          <button class="warn" id="btnPlaylistDelete">删除</button>
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:#6b7280">静态原型：用于演示歌单增删改交互与状态切换</div>
+        <div id="playlistList" class="playlist-list"></div>
       </div>
-      <div style="margin-top:8px;color:#b42318;font-size:12px">示例错误：该音源暂不支持在线播放，可先下载</div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px">搜索结果</h3>
+        <div style="margin-bottom:8px;font-size:12px;color:#6b7280">右键歌曲行：添加到歌单 -> 指定歌单</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>source</th>
+                <th>song_name</th>
+                <th>singers</th>
+                <th>album</th>
+                <th>试听</th>
+                <th>下载</th>
+              </tr>
+            </thead>
+            <tbody id="resultBody">
+              <tr data-id="1" class="active">
+                <td>NeteaseMusicClient</td>
+                <td>夜曲</td>
+                <td>周杰伦</td>
+                <td>十一月的萧邦</td>
+                <td>
+                  <button class="secondary play-btn">暂停</button>
+                  <span class="status s-playing">播放中</span>
+                </td>
+                <td><button>下载</button></td>
+              </tr>
+              <tr data-id="2">
+                <td>QQMusicClient</td>
+                <td>稻香</td>
+                <td>周杰伦</td>
+                <td>魔杰座</td>
+                <td>
+                  <button class="secondary play-btn">播放</button>
+                  <span class="status s-idle">待播放</span>
+                </td>
+                <td><button>下载</button></td>
+              </tr>
+              <tr data-id="3">
+                <td>KuwoMusicClient</td>
+                <td>晴天</td>
+                <td>周杰伦</td>
+                <td>叶惠美</td>
+                <td>
+                  <button class="secondary play-btn">播放</button>
+                  <span class="status s-error">失败</span>
+                </td>
+                <td><button>下载</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:8px;color:#b42318;font-size:12px">示例错误：该音源暂不支持在线播放，可先下载</div>
+      </div>
     </section>
 
     <section class="card">
@@ -364,6 +463,13 @@
     </div>
   </footer>
 
+  <div id="contextMenu" class="context-menu" role="menu" aria-label="结果行右键菜单">
+    <button id="menuAddToPlaylist" class="menu-item" type="button">添加到歌单 <span>▶</span></button>
+    <div id="playlistSubmenu" class="submenu"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
   <script>
     const rows = [...document.querySelectorAll('#resultBody tr')];
     const btnMain = document.getElementById('btnMain');
@@ -374,7 +480,72 @@
     const trackTitle = document.getElementById('trackTitle');
     const trackSub = document.getElementById('trackSub');
     const barFill = document.getElementById('barFill');
+    const contextMenu = document.getElementById('contextMenu');
+    const menuAddToPlaylist = document.getElementById('menuAddToPlaylist');
+    const playlistSubmenu = document.getElementById('playlistSubmenu');
+    const playlistList = document.getElementById('playlistList');
+    const btnPlaylistAdd = document.getElementById('btnPlaylistAdd');
+    const btnPlaylistRename = document.getElementById('btnPlaylistRename');
+    const btnPlaylistDelete = document.getElementById('btnPlaylistDelete');
+    const toast = document.getElementById('toast');
     let state = 'playing';
+    let contextRow = null;
+    let selectedPlaylistId = 'pl_like';
+    let toastTimer = null;
+    let playlists = [
+      { id: 'pl_like', name: '我喜欢的', count: 12 },
+      { id: 'pl_drive', name: '开车听歌', count: 6 },
+      { id: 'pl_work', name: '工作背景音', count: 18 }
+    ];
+
+    function showToast(text) {
+      toast.textContent = text;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1500);
+    }
+
+    function renderPlaylists() {
+      playlistList.innerHTML = '';
+      playlists.forEach((pl) => {
+        const item = document.createElement('div');
+        item.className = `playlist-item ${pl.id === selectedPlaylistId ? 'active' : ''}`;
+        item.dataset.id = pl.id;
+        item.innerHTML = `<span>${pl.name}</span><span class="playlist-count">${pl.count} 首</span>`;
+        item.addEventListener('click', () => {
+          selectedPlaylistId = pl.id;
+          renderPlaylists();
+        });
+        playlistList.appendChild(item);
+      });
+      renderPlaylistSubmenu();
+    }
+
+    function renderPlaylistSubmenu() {
+      playlistSubmenu.innerHTML = '';
+      playlists.forEach((pl) => {
+        const btn = document.createElement('button');
+        btn.className = 'menu-item';
+        btn.type = 'button';
+        btn.textContent = pl.name;
+        btn.addEventListener('click', () => {
+          if (!contextRow) return;
+          const song = contextRow.children[1].textContent.trim();
+          pl.count += 1;
+          selectedPlaylistId = pl.id;
+          renderPlaylists();
+          closeContextMenu();
+          showToast(`已将《${song}》添加到歌单「${pl.name}」`);
+        });
+        playlistSubmenu.appendChild(btn);
+      });
+    }
+
+    function closeContextMenu() {
+      contextMenu.style.display = 'none';
+      contextMenu.classList.remove('open-submenu');
+      contextRow = null;
+    }
 
     function setPlayerState(next, title, source, singer) {
       state = next;
@@ -453,6 +624,14 @@
     }
 
     rows.forEach((r) => {
+      r.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        contextRow = r;
+        contextMenu.style.display = 'block';
+        contextMenu.style.left = `${e.clientX}px`;
+        contextMenu.style.top = `${e.clientY}px`;
+      });
+
       r.querySelector('.play-btn').addEventListener('click', () => {
         if (r.classList.contains('active') && state === 'playing') {
           setPlayerState('paused', trackTitle.textContent, r.children[0].textContent.trim(), r.children[2].textContent.trim());
@@ -483,6 +662,59 @@
       setPlayerState('buffering', trackTitle.textContent, 'KuwoMusicClient', '周杰伦');
       setTimeout(() => setPlayerState('playing', trackTitle.textContent, 'KuwoMusicClient', '周杰伦'), 900);
     });
+
+    btnPlaylistAdd.addEventListener('click', () => {
+      const name = prompt('新歌单名称', '我的新歌单');
+      if (!name || !name.trim()) return;
+      const id = `pl_${Date.now()}`;
+      playlists.unshift({ id, name: name.trim(), count: 0 });
+      selectedPlaylistId = id;
+      renderPlaylists();
+      showToast(`已创建歌单「${name.trim()}」`);
+    });
+
+    btnPlaylistRename.addEventListener('click', () => {
+      const current = playlists.find((p) => p.id === selectedPlaylistId);
+      if (!current) return;
+      const next = prompt('重命名歌单', current.name);
+      if (!next || !next.trim()) return;
+      current.name = next.trim();
+      renderPlaylists();
+      showToast(`歌单已重命名为「${current.name}」`);
+    });
+
+    btnPlaylistDelete.addEventListener('click', () => {
+      if (playlists.length <= 1) {
+        showToast('至少保留一个歌单');
+        return;
+      }
+      const current = playlists.find((p) => p.id === selectedPlaylistId);
+      if (!current) return;
+      const ok = confirm(`确认删除歌单「${current.name}」吗？`);
+      if (!ok) return;
+      playlists = playlists.filter((p) => p.id !== current.id);
+      selectedPlaylistId = playlists[0].id;
+      renderPlaylists();
+      showToast(`已删除歌单「${current.name}」`);
+    });
+
+    menuAddToPlaylist.addEventListener('mouseenter', () => {
+      contextMenu.classList.add('open-submenu');
+    });
+    contextMenu.addEventListener('mouseleave', () => {
+      contextMenu.classList.remove('open-submenu');
+    });
+    menuAddToPlaylist.addEventListener('click', () => {
+      contextMenu.classList.toggle('open-submenu');
+    });
+
+    window.addEventListener('click', (e) => {
+      if (!contextMenu.contains(e.target)) closeContextMenu();
+    });
+    window.addEventListener('resize', closeContextMenu);
+    window.addEventListener('scroll', closeContextMenu, true);
+
+    renderPlaylists();
 
     // Prototype animation: fake progress
     setInterval(() => {
