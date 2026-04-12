@@ -40,6 +40,11 @@ export interface PlaylistTrack {
   created_at: number;
 }
 
+export interface AppSettings {
+  cache_dir: string;
+  download_dir: string;
+}
+
 function debugLog(scope: string, message: string, data?: unknown) {
   const ts = new Date().toISOString();
   if (data === undefined) {
@@ -209,6 +214,32 @@ export function playlistMoveTrack(playlistId: string, trackUid: string, toIndex:
     })
     .catch((err) => {
       debugLog("ipc", "invoke playlist_move_track error", err);
+      throw err;
+    });
+}
+
+export function settingsGet() {
+  debugLog("ipc", "invoke settings_get request");
+  return invoke<AppSettings>("settings_get")
+    .then((resp) => {
+      debugLog("ipc", "invoke settings_get response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke settings_get error", err);
+      throw err;
+    });
+}
+
+export function settingsSave(cacheDir: string, downloadDir: string) {
+  debugLog("ipc", "invoke settings_save request", { cacheDir, downloadDir });
+  return invoke<AppSettings>("settings_save", { cacheDir, downloadDir })
+    .then((resp) => {
+      debugLog("ipc", "invoke settings_save response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke settings_save error", err);
       throw err;
     });
 }

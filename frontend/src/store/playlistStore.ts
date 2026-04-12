@@ -16,6 +16,7 @@ function errMessage(e: any): string {
   const code = e?.code || e?.payload?.code || "";
   if (code === "PLAYLIST_TRACK_DUPLICATED") return "该歌曲已在歌单中";
   if (code === "PLAYLIST_INVALID_PARAM") return "歌单名称不合法（1-64字符）";
+  if (code === "PLAYLIST_NAME_CONFLICT") return "歌单名称已存在";
   if (code === "PLAYLIST_NOT_FOUND") return "歌单不存在";
   return String(e?.message || e || "操作失败");
 }

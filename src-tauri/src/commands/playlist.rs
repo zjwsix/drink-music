@@ -8,6 +8,7 @@ use serde_json::Value;
 use sha1::{Digest, Sha1};
 use tauri::AppHandle;
 
+use crate::commands::settings::load_settings;
 use crate::models::error::{AppError, ErrorPayload};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -52,15 +53,26 @@ fn now_ts() -> i64 {
 }
 
 fn app_db_path(app: &AppHandle) -> Result<PathBuf, AppError> {
-    let mut dir = app
-        .path_resolver()
-        .app_data_dir()
-        .ok_or_else(|| AppError::Internal("app_data_dir unavailable".into()))?;
-    dir.push("drink-music");
-    dir.push("data");
+    let settings = load_settings(app)?;
+    let dir = PathBuf::from(settings.cache_dir);
     fs::create_dir_all(&dir).map_err(|e| AppError::Internal(e.to_string()))?;
-    dir.push("app.db");
-    Ok(dir)
+    let mut target_db = dir.clone();
+    target_db.push("app.db");
+
+    if !target_db.exists() {
+        let mut legacy = app
+            .path_resolver()
+            .app_data_dir()
+            .ok_or_else(|| AppError::Internal("app_data_dir unavailable".into()))?;
+        legacy.push("drink-music");
+        legacy.push("data");
+        legacy.push("app.db");
+        if legacy.exists() {
+            fs::copy(&legacy, &target_db).map_err(|e| AppError::Internal(e.to_string()))?;
+        }
+    }
+
+    Ok(target_db)
 }
 
 fn init_schema(conn: &Connection) -> Result<(), AppError> {

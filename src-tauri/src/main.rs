@@ -10,6 +10,7 @@ use commands::playlist::{
 };
 use commands::runtime::runtime_info;
 use commands::search::search_music;
+use commands::settings::{settings_get, settings_save};
 use state::task_manager::TaskManager;
 
 fn main() {
@@ -27,7 +28,9 @@ fn main() {
             playlist_tracks,
             playlist_add_track,
             playlist_remove_track,
-            playlist_move_track
+            playlist_move_track,
+            settings_get,
+            settings_save
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

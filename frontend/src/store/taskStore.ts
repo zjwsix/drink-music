@@ -1,5 +1,6 @@
 ﻿import { cancelDownload, onDownloadEvent, searchMusic, startDownload } from "../api/tauriApi";
 import { emitStoreChanged } from "./events";
+import { settingsStore } from "./settingsStore";
 
 export type Task = {
   task_id: string;
@@ -39,7 +40,13 @@ export const taskStore = {
     this.error = "";
     this.notify();
     try {
-      const resp: any = await searchMusic({ keyword, sources, limit_per_source: 20, timeout_sec: 120 });
+      const resp: any = await searchMusic({
+        keyword,
+        sources,
+        limit_per_source: 20,
+        timeout_sec: 120,
+        work_dir: settingsStore.downloadDir || undefined,
+      });
       this.searchResults = resp?.data?.items ?? [];
       this.pushDebug("doSearch done", { items: this.searchResults.length });
     } catch (e: any) {

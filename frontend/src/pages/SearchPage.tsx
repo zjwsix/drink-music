@@ -1,16 +1,21 @@
 ﻿import React, { useEffect, useState } from "react";
+import { open } from "@tauri-apps/api/dialog";
 import { DownloadPanel } from "../components/DownloadPanel";
 import { PlaylistPanel } from "../components/PlaylistPanel";
 import { PlayerBar } from "../components/PlayerBar";
 import { ResultTable } from "../components/ResultTable";
 import { SearchForm } from "../components/SearchForm";
+import { STORE_CHANGED_EVENT } from "../store/events";
 import { playlistStore } from "../store/playlistStore";
 import { playerStore } from "../store/playerStore";
-import { STORE_CHANGED_EVENT } from "../store/events";
+import { settingsStore } from "../store/settingsStore";
 import { taskStore } from "../store/taskStore";
 
 export function SearchPage() {
   const [, setVersion] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cacheDirDraft, setCacheDirDraft] = useState("");
+  const [downloadDirDraft, setDownloadDirDraft] = useState("");
 
   useEffect(() => {
     const onStoreChanged = () => setVersion((v) => v + 1);
@@ -20,13 +25,14 @@ export function SearchPage() {
     playerStore.initMetrics();
     taskStore.bindEvents().catch((err) => taskStore.pushDebug("bindEvents failed", err));
     playlistStore.init().catch((err) => taskStore.pushDebug("playlist init failed", err));
+    settingsStore.init().catch((err) => taskStore.pushDebug("settings init failed", err));
     setVersion((v) => v + 1);
 
     return () => window.removeEventListener(STORE_CHANGED_EVENT, onStoreChanged);
   }, []);
 
   const onSearch = async (keyword: string, sources: string[]) => {
-    taskStore.pushDebug("page onSearch called", { keyword, sources });
+    taskStore.pushDebug("page onSearch called", { keyword, sources, downloadDir: settingsStore.downloadDir });
     try {
       await taskStore.doSearch(keyword, sources);
     } catch {
@@ -67,13 +73,42 @@ export function SearchPage() {
     await playlistStore.deleteSelected();
   };
 
+  const openSettings = () => {
+    setCacheDirDraft(settingsStore.cacheDir || "");
+    setDownloadDirDraft(settingsStore.downloadDir || "");
+    setSettingsOpen(true);
+  };
+
+  const pickDir = async (target: "cache" | "download") => {
+    const selected = await open({ directory: true, multiple: false, title: target === "cache" ? "选择缓存目录" : "选择下载目录" });
+    if (!selected || Array.isArray(selected)) return;
+    if (target === "cache") setCacheDirDraft(selected);
+    else setDownloadDirDraft(selected);
+  };
+
+  const saveSettings = async () => {
+    await settingsStore.save(cacheDirDraft, downloadDirDraft);
+    if (!settingsStore.error) setSettingsOpen(false);
+  };
+
   const taskList = [...taskStore.tasks.values()];
   const activeDownloadCount = taskList.filter((t) => t.status === "Pending" || t.status === "Running").length;
 
   return (
     <div style={{ height: "100vh", display: "flex", flexDirection: "column", padding: 16, boxSizing: "border-box" }}>
       <div style={{ flex: 1, overflow: "auto", paddingBottom: 120 }}>
-        <h2 style={{ marginTop: 0 }}>drink-music</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <h2 style={{ marginTop: 0, marginBottom: 0 }}>drink-music</h2>
+          <button onClick={openSettings}>设置</button>
+        </div>
+
+        <div style={{ marginTop: 6, fontSize: 12, color: "#6b7280" }}>
+          下载目录：{settingsStore.downloadDir || "(加载中)"}
+        </div>
+        <div style={{ marginTop: 2, marginBottom: 8, fontSize: 12, color: "#6b7280" }}>
+          缓存目录：{settingsStore.cacheDir || "(加载中)"}
+        </div>
+
         {taskStore.loading ? (
           <div style={{ marginBottom: 8, padding: "8px 10px", background: "#fff8db", border: "1px solid #f0d98c" }}>正在搜索，请耐心等待结果返回...</div>
         ) : null}
@@ -136,7 +171,64 @@ export function SearchPage() {
         </div>
       </div>
 
-      {playlistStore.toast ? (
+      {settingsOpen ? (
+        <div style={{ position: "fixed", inset: 0, zIndex: 180 }}>
+          <div
+            onClick={() => setSettingsOpen(false)}
+            style={{ position: "absolute", inset: 0, background: "rgba(15,23,42,.4)", backdropFilter: "blur(2px)" }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              top: "10%",
+              left: "50%",
+              transform: "translateX(-50%)",
+              width: "min(760px, 94vw)",
+              background: "#fff",
+              border: "1px solid #d8dde5",
+              borderRadius: 12,
+              boxShadow: "0 20px 50px rgba(15,23,42,.3)",
+              padding: 14,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0 }}>设置</h3>
+              <button onClick={() => setSettingsOpen(false)} style={{ background: "#fff", color: "#334155", border: "1px solid #d8dde5" }}>
+                关闭
+              </button>
+            </div>
+
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 13, marginBottom: 6 }}>缓存目录</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8 }}>
+                <input value={cacheDirDraft} onChange={(e) => setCacheDirDraft(e.target.value)} />
+                <button onClick={() => void pickDir("cache")}>选择目录</button>
+              </div>
+            </div>
+
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 13, marginBottom: 6 }}>下载目录</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8 }}>
+                <input value={downloadDirDraft} onChange={(e) => setDownloadDirDraft(e.target.value)} />
+                <button onClick={() => void pickDir("download")}>选择目录</button>
+              </div>
+            </div>
+
+            {settingsStore.error ? <div style={{ color: "#b42318", marginTop: 10, fontSize: 12 }}>{settingsStore.error}</div> : null}
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
+              <button onClick={() => setSettingsOpen(false)} style={{ background: "#fff", color: "#334155", border: "1px solid #d8dde5" }}>
+                取消
+              </button>
+              <button onClick={() => void saveSettings()} disabled={settingsStore.saving}>
+                {settingsStore.saving ? "保存中..." : "保存"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {playlistStore.toast || settingsStore.toast ? (
         <div
           style={{
             position: "fixed",
@@ -151,7 +243,7 @@ export function SearchPage() {
             boxShadow: "0 8px 20px rgba(15,23,42,.3)",
           }}
         >
-          {playlistStore.toast}
+          {playlistStore.toast || settingsStore.toast}
         </div>
       ) : null}
 
