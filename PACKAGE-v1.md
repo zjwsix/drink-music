@@ -10,7 +10,18 @@
 - cargo: `1.91.0`
 - tauri-cli: `1.6.6`
 
-## 3. 实际执行步骤（已执行）
+## 3. 标准打包步骤（后续按此执行）
+
+### Step 0: 先校验 sidecar 启动策略（必须）
+- 目标：`drink-music.exe` 运行时不出现额外 `cmd` 窗口。
+- 约束实现：`src-tauri/src/services/sidecar.rs` 中 sidecar 启动命令必须包含：
+```rust
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
+...
+cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+```
+- 说明：若缺失该设置，Windows 会在拉起 `musicdl_worker.exe` 时弹出黑色控制台窗口。
 
 ### Step 1: 前端依赖安装
 命令：
@@ -78,3 +89,9 @@ cargo tauri build --bundles none
 - 后续版本建议将 `0.1.0` 改为读取 `src-tauri/tauri.conf.json` 的 `package.version` 自动命名。
 - 建议沉淀一个 `scripts/package_portable.ps1`，实现一键构建与组包。
 
+## 7. 下次打包必过清单（强制）
+- [ ] `npm ci`、`npm run build`、`cargo tauri build --bundles none` 成功。
+- [ ] `release/*portable*/` 目录中同时包含 `drink-music.exe` 与 `musicdl_worker.exe`。
+- [ ] 双击 `drink-music.exe` 后，主窗口正常打开，且无额外 `cmd` 黑窗。
+- [ ] 搜索/下载/播放链路可用（至少完成一次完整链路验证）。
+- [ ] 最终 ZIP 可在干净目录解压并直接运行。

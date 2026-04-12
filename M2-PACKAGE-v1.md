@@ -52,6 +52,14 @@
   - sidecar 可执行文件（来自 `externalBin` 的编译产物）
   - 可选说明文档
 
+### 5.3 sidecar 无控制台窗口（必须）
+- 现象：若 sidecar 以默认控制台子进程方式启动，用户点击主程序后会出现额外 `cmd` 窗口。
+- 规范：在 `src-tauri/src/services/sidecar.rs` 的 sidecar 启动命令中设置 Windows `CREATE_NO_WINDOW`。
+- 最低要求：
+  - 引入 `#[cfg(target_os = "windows")] use std::os::windows::process::CommandExt;`
+  - 在 `Command` 构建完成后执行 `cmd.creation_flags(0x08000000);`
+- 验收：Portable 包中双击 `drink-music.exe`，只出现 GUI，不出现额外黑窗。
+
 ## 6. 推荐实施流程（CI/CD 或本地均可）
 1. 前端构建：`frontend/dist` 产物确认。
 2. Tauri Release 构建：生成 `drink-music.exe`。
@@ -67,6 +75,7 @@
 ## 7. 验收清单（Release Gate）
 - [ ] 应用启动无报错。
 - [ ] sidecar 拉起成功（搜索、下载链路可用）。
+- [ ] 启动后无额外 `cmd`/控制台窗口弹出。
 - [ ] 播放器可正常播放/暂停/切歌。
 - [ ] 下载文件落地路径符合预期。
 - [ ] 无需安装即可运行（Portable ZIP 验证通过）。
@@ -85,4 +94,3 @@
   - 对外：`MSI + Portable ZIP`
   - 对内测试：优先 `Portable ZIP`（反馈快、验证快）
 - 在不改主业务代码前提下即可实施，主要工作集中在“发布脚本 + 验收流程”。
-

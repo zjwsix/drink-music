@@ -2,6 +2,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
 
 use encoding_rs::GBK;
 use wait_timeout::ChildExt;
@@ -84,6 +86,11 @@ fn build_sidecar_command(worker: WorkerExec, action: &str, payload: &str) -> Res
         .arg(payload)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    #[cfg(target_os = "windows")]
+    {
+        // Keep sidecar process background-only for GUI app startup.
+        cmd.creation_flags(0x08000000);
+    }
     Ok(cmd)
 }
 
@@ -230,3 +237,5 @@ pub fn read_download_events(child: &mut Child) -> Result<Vec<DownloadEvent>, App
 
     Ok(events)
 }
+
+
