@@ -152,23 +152,6 @@ export function SearchPage() {
           <DownloadPanel tasks={taskList} onCancel={onCancel} />
         </div>
 
-        <div style={{ borderTop: "1px solid #ddd", paddingTop: 10, marginTop: 16 }}>
-          <h3 style={{ margin: "0 0 8px 0" }}>运行日志</h3>
-          <div
-            style={{
-              background: "#101317",
-              color: "#98ff98",
-              padding: 10,
-              height: 180,
-              overflow: "auto",
-              fontFamily: "Consolas, monospace",
-              fontSize: 12,
-              whiteSpace: "pre-wrap",
-            }}
-          >
-            {taskStore.debugLogs.length ? taskStore.debugLogs.join("\n") : "暂无日志"}
-          </div>
-        </div>
       </div>
 
       {settingsOpen ? (

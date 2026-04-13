@@ -1,4 +1,6 @@
-﻿drink-music Portable
-1) 解压后直接运行 drink-music.exe
-2) 请保持 musicdl_worker.exe 与主程序同目录
-3) 首次运行建议联网，便于搜索与下载
+﻿Drink Music Portable
+====================
+
+1. Keep drink-music.exe and musicdl_worker.exe in the same folder.
+2. Double-click drink-music.exe to run.
+3. If Windows SmartScreen appears, choose More info -> Run anyway.

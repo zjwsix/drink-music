@@ -129,6 +129,21 @@
       font-size: 13px;
       background: #fbfcfd;
     }
+    .task-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+    .task-tab {
+      border: 1px solid #d8dde5;
+      background: #fff;
+      color: #334155;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .task-tab.active {
+      border-color: #2b5fd7;
+      background: #2b5fd7;
+      color: #fff;
+    }
 
     .split {
       display: grid;
@@ -424,13 +439,21 @@
 
     <section class="card">
       <h3 style="margin:0 0 10px">下载任务</h3>
-      <div class="download-item">
-        task_1744243200000 · 下载中 · 45%<br>
-        <span style="color:#6b7280">/Users/demo/Music/夜曲.mp3</span>
+      <div class="task-tabs">
+        <button id="taskTabRunning" class="task-tab active">下载中 (1)</button>
+        <button id="taskTabCompleted" class="task-tab">已完成 (1)</button>
       </div>
-      <div class="download-item">
-        task_1744243300000 · 已完成 · 100%<br>
-        <span style="color:#6b7280">/Users/demo/Music/稻香.mp3</span>
+      <div id="taskPanelRunning">
+        <div class="download-item">
+          task_1744243200000 · 下载中 · 45%<br>
+          <span style="color:#6b7280">/Users/demo/Music/夜曲.mp3</span>
+        </div>
+      </div>
+      <div id="taskPanelCompleted" style="display:none">
+        <div class="download-item">
+          task_1744243300000 · 已完成 · 100%<br>
+          <span style="color:#6b7280">/Users/demo/Music/稻香.mp3</span>
+        </div>
       </div>
     </section>
   </main>
@@ -487,6 +510,10 @@
     const btnPlaylistAdd = document.getElementById('btnPlaylistAdd');
     const btnPlaylistRename = document.getElementById('btnPlaylistRename');
     const btnPlaylistDelete = document.getElementById('btnPlaylistDelete');
+    const taskTabRunning = document.getElementById('taskTabRunning');
+    const taskTabCompleted = document.getElementById('taskTabCompleted');
+    const taskPanelRunning = document.getElementById('taskPanelRunning');
+    const taskPanelCompleted = document.getElementById('taskPanelCompleted');
     const toast = document.getElementById('toast');
     let state = 'playing';
     let contextRow = null;
@@ -503,6 +530,14 @@
       toast.classList.add('show');
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => toast.classList.remove('show'), 1500);
+    }
+
+    function switchTaskTab(tab) {
+      const running = tab === 'running';
+      taskTabRunning.classList.toggle('active', running);
+      taskTabCompleted.classList.toggle('active', !running);
+      taskPanelRunning.style.display = running ? 'block' : 'none';
+      taskPanelCompleted.style.display = running ? 'none' : 'block';
     }
 
     function renderPlaylists() {
@@ -697,6 +732,9 @@
       renderPlaylists();
       showToast(`已删除歌单「${current.name}」`);
     });
+
+    taskTabRunning.addEventListener('click', () => switchTaskTab('running'));
+    taskTabCompleted.addEventListener('click', () => switchTaskTab('completed'));
 
     menuAddToPlaylist.addEventListener('mouseenter', () => {
       contextMenu.classList.add('open-submenu');
