@@ -1,4 +1,6 @@
 import { audioEngine } from "../services/audioEngine";
+import { convertFileSrc } from "@tauri-apps/api/tauri";
+import { resolvePlaybackUrl } from "../api/tauriApi";
 import { LyricLine, loadLyrics } from "../services/lyricService";
 import { probePlaybackUrl } from "../services/probeService";
 import { emitStoreChanged } from "./events";
@@ -60,10 +62,18 @@ function messageForError(code: string, fallback: string): string {
   return fallback || "\u64ad\u653e\u5931\u8d25";
 }
 
+function toAudioSrc(pathOrUrl: string, fromCache: boolean): string {
+  if (!fromCache) return pathOrUrl;
+  const normalized = String(pathOrUrl || "").trim();
+  if (!normalized) return normalized;
+  return convertFileSrc(normalized);
+}
+
 export const playerStore = {
   status: "idle" as PlayerStatus,
   currentItem: null as PlayItem | null,
   currentCoverUrl: "",
+  playbackUrl: "",
   errorCode: "",
   errorMessage: "",
   probeCode: "",
@@ -236,12 +246,22 @@ export const playerStore = {
       return;
     }
 
+    let resolvedUrl = url;
+    try {
+      const resolved = await resolvePlaybackUrl(item);
+      resolvedUrl = toAudioSrc(resolved.play_url || url, resolved.from_cache);
+    } catch {
+      // Keep network playback path when cache resolver is unavailable.
+      resolvedUrl = url;
+    }
+
     this.clearTimers();
     this.playSessionId += 1;
     this.sessionMarkedSuccess = false;
     this.sessionMarkedError = false;
     this.retryCount = 0;
     this.currentItem = item;
+    this.playbackUrl = resolvedUrl;
     this.currentCoverUrl = pickCoverUrl(item);
     this.resetTimeByItem(item);
     this.resetLyrics();
@@ -294,7 +314,7 @@ export const playerStore = {
       },
     });
 
-    await audioEngine.play(url);
+    await audioEngine.play(resolvedUrl);
   },
 
   async resume() {
@@ -307,7 +327,7 @@ export const playerStore = {
 
   async retryWithinSession(sessionId: number) {
     if (sessionId !== this.playSessionId) return;
-    const url = String(this.currentItem?.download_url || "").trim();
+    const url = String(this.playbackUrl || this.currentItem?.download_url || "").trim();
     if (!url) {
       this.handleError(sessionId, "PLAY_URL_EMPTY", "empty url");
       return;
@@ -329,6 +349,7 @@ export const playerStore = {
     audioEngine.stop();
     this.status = "idle";
     this.currentItem = null;
+    this.playbackUrl = "";
     this.currentCoverUrl = "";
     this.currentTimeSec = 0;
     this.durationSec = NaN;

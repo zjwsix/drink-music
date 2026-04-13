@@ -4,6 +4,7 @@ mod services;
 mod state;
 
 use commands::download::{cancel_download, start_download};
+use commands::playback_cache::resolve_playback_url;
 use commands::playlist::{
     playlist_add_track, playlist_create, playlist_delete, playlist_list, playlist_move_track,
     playlist_remove_track, playlist_rename, playlist_tracks,
@@ -20,6 +21,7 @@ fn main() {
             search_music,
             start_download,
             cancel_download,
+            resolve_playback_url,
             runtime_info,
             playlist_list,
             playlist_create,

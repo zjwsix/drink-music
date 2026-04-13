@@ -45,6 +45,14 @@ export interface AppSettings {
   download_dir: string;
 }
 
+export interface PlaybackResolveResult {
+  play_url: string;
+  from_cache: boolean;
+  cache_path: string;
+  cache_key: string;
+  caching_started: boolean;
+}
+
 function debugLog(scope: string, message: string, data?: unknown) {
   const ts = new Date().toISOString();
   if (data === undefined) {
@@ -240,6 +248,19 @@ export function settingsSave(cacheDir: string, downloadDir: string) {
     })
     .catch((err) => {
       debugLog("ipc", "invoke settings_save error", err);
+      throw err;
+    });
+}
+
+export function resolvePlaybackUrl(item: any) {
+  debugLog("ipc", "invoke resolve_playback_url request", item);
+  return invoke<PlaybackResolveResult>("resolve_playback_url", { item })
+    .then((resp) => {
+      debugLog("ipc", "invoke resolve_playback_url response", resp);
+      return resp;
+    })
+    .catch((err) => {
+      debugLog("ipc", "invoke resolve_playback_url error", err);
       throw err;
     });
 }
