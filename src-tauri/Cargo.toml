@@ -5,6 +5,8 @@ description = "Desktop refactor scaffold for musicsquare"
 authors = ["zjwsix"]
 edition = "2021"
 
+[package.metadata.tauri-winres]
+
 [lib]
 name = "drink_music_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
