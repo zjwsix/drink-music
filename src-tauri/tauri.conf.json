@@ -1,36 +1,39 @@
 {
-  "$schema": "https://schema.tauri.app/config/1",
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "drink-music",
+  "version": "0.1.0",
+  "identifier": "com.zjwsix.drinkmusic",
   "build": {
-    "beforeDevCommand": "npm --prefix frontend run dev",
-    "beforeBuildCommand": "",
-    "devPath": "http://127.0.0.1:1420",
-    "distDir": "../frontend/dist"
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
   },
-  "package": {
-    "productName": "drink-music",
-    "version": "0.1.0"
-  },
-  "tauri": {
+  "app": {
+    "withGlobalTauri": false,
     "windows": [
       {
+        "label": "main",
         "title": "drink-music",
-        "width": 1080,
-        "height": 720
+        "width": 1200,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false
       }
     ],
-    "bundle": {
-      "active": true,
-      "targets": "msi",
-      "icon": [
-        "icons/icon.ico"
-      ],
-      "identifier": "com.drink.music",
-      "externalBin": [
-        "bin/musicdl_worker"
-      ]
-    },
-    "allowlist": {
-      "all": true
+    "security": {
+      "csp": null
     }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png"
+    ],
+    "targets": "all"
   }
 }
