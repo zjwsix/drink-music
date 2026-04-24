@@ -30,6 +30,14 @@ export function useKeyboardShortcuts({
   toggleFavoriteCurrent,
   toggleLyricsAlt,
 }: UseKeyboardShortcutsOptions) {
+  function isSystemShortcut(event: KeyboardEvent, action: "play_pause" | "next" | "prev" | "mute") {
+    if (!(event.ctrlKey && event.altKey) || event.metaKey) return false;
+    if (action === "play_pause") return event.code === "KeyP" || event.key === "p" || event.key === "P";
+    if (action === "next") return event.code === "ArrowRight" || event.key === "ArrowRight";
+    if (action === "prev") return event.code === "ArrowLeft" || event.key === "ArrowLeft";
+    return event.code === "KeyM" || event.key === "m" || event.key === "M";
+  }
+
   async function onGlobalKeydown(event: KeyboardEvent) {
     const target = document.activeElement as HTMLElement | null;
     const tag = target?.tagName?.toLowerCase() || "";
@@ -41,6 +49,48 @@ export function useKeyboardShortcuts({
       shortcutModalVisible.value = false;
       return;
     }
+
+    // Foreground fallback for media keys on Windows keyboards.
+    if (event.key === "MediaPlayPause") {
+      event.preventDefault();
+      await togglePlayPause();
+      return;
+    }
+    if (event.key === "MediaTrackNext") {
+      event.preventDefault();
+      await playNext("next");
+      return;
+    }
+    if (event.key === "MediaTrackPrevious") {
+      event.preventDefault();
+      await playNext("prev");
+      return;
+    }
+
+    // Foreground fallback for system shortcuts to keep behavior consistent when the main window is focused.
+    if (isSystemShortcut(event, "play_pause")) {
+      event.preventDefault();
+      await togglePlayPause();
+      return;
+    }
+    if (isSystemShortcut(event, "next") || (event.ctrlKey && event.altKey && (event.code === "KeyN" || event.key === "n" || event.key === "N"))) {
+      event.preventDefault();
+      await playNext("next");
+      return;
+    }
+    if (isSystemShortcut(event, "prev") || (event.ctrlKey && event.altKey && (event.code === "KeyB" || event.key === "b" || event.key === "B"))) {
+      event.preventDefault();
+      await playNext("prev");
+      return;
+    }
+    if (isSystemShortcut(event, "mute")) {
+      event.preventDefault();
+      muted.value = !muted.value;
+      if (audioRef.value) audioRef.value.muted = muted.value;
+      persistPreferences();
+      return;
+    }
+
     if (modalOpen) return;
 
     if (event.code === "Space" && !typing) {
@@ -78,11 +128,13 @@ export function useKeyboardShortcuts({
   }
 
   function register() {
-    document.addEventListener("keydown", onGlobalKeydown);
+    document.addEventListener("keydown", onGlobalKeydown, true);
+    window.addEventListener("keydown", onGlobalKeydown, true);
   }
 
   function unregister() {
-    document.removeEventListener("keydown", onGlobalKeydown);
+    document.removeEventListener("keydown", onGlobalKeydown, true);
+    window.removeEventListener("keydown", onGlobalKeydown, true);
   }
 
   return {

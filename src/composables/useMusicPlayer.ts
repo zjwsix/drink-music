@@ -1,11 +1,20 @@
-/**
- * ²¥·ÅÄ£¿é£º¸ºÔğ¸èÇúÏêÇé²¹È«¡¢²¥·Å¿ØÖÆ¡¢¸è´Ê¸ßÁÁÓë½ø¶ÈÍ¬²½¡£
- * Íâ²ã½öÌá¹©ÁĞ±íÊı¾İÓë UI »Øµ÷£¬±ÜÃâ°Ñ²¥·ÅÆ÷Ï¸½ÚÉ¢ÂäÔÚ App ÖĞ¡£
+ï»¿/**
+ * æ’­æ”¾æ¨¡å—ï¼šè´Ÿè´£æ­Œæ›²è¯¦æƒ…è¡¥å…¨ã€æ’­æ”¾æ§åˆ¶ã€æ­Œè¯é«˜äº®ä¸è¿›åº¦åŒæ­¥ã€‚
+ * å¤–å±‚ä»…æä¾›åˆ—è¡¨æ•°æ®ä¸ UI å›è°ƒï¼Œé¿å…æŠŠæ’­æ”¾å™¨ç»†èŠ‚æ•£è½åœ¨ App ä¸­ã€‚
  */
 import { computed, nextTick, reactive, ref, type Ref } from "vue";
 import { applyKuwoDetails, applyMiguDetails, applyNeteaseDetails, applyQQDetails } from "../services/musicApi";
-import type { PlayContextType, PlayMode, Playlist, Track } from "../types/music";
+import type { PlaybackState, PlayContextType, PlayMode, Playlist, Track } from "../types/music";
 import { buildAudioCandidates, formatTime, parseLRC, tryStartAudio } from "../utils/music";
+import { emitTelemetry } from "../utils/telemetry";
+
+type PlayerErrorType =
+  | "detail_fetch_failed"
+  | "audio_src_empty"
+  | "audio_play_rejected"
+  | "audio_candidate_exhausted"
+  | "network_or_cors"
+  | "unknown";
 
 interface PlayContext {
   type: PlayContextType;
@@ -26,6 +35,8 @@ interface UseMusicPlayerOptions {
   audioRef: Ref<HTMLAudioElement | null>;
   lyricsContainerRef: Ref<HTMLDivElement | null>;
 }
+
+const MAX_RETRIES = 2;
 
 export function useMusicPlayer(options: UseMusicPlayerOptions) {
   const {
@@ -50,17 +61,46 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
   const currentLyricIndex = ref(-1);
   const isPlaying = ref(false);
   const playerStatus = ref("");
+  const playbackState = ref<PlaybackState>("idle");
+  const lastError = ref<PlayerErrorType | null>(null);
   const currentTimeText = ref("00:00");
   const totalTimeText = ref("00:00");
   const progressRatio = ref(0);
   const audioLevel = ref(0);
 
   let playRequestId = 0;
+  let consecutiveFatalFailures = 0;
 
   const currentTrackTitle = computed(() => currentTrack.value?.title || "No track selected");
   const currentTrackArtist = computed(() => currentTrack.value?.artist || "");
   const currentTrackCover = computed(() => currentTrack.value?.cover || "");
   const currentTrackQuality = computed(() => currentTrack.value?.qualityLabel || "");
+
+  function setPlaybackState(next: PlaybackState, reason?: string) {
+    playbackState.value = next;
+
+    if (next === "playing") playerStatus.value = t("playerStatusPlaying");
+    else if (next === "paused") playerStatus.value = t("playerStatusPaused");
+    else if (next === "loading" || next === "buffering") playerStatus.value = t("playerStatusLoading");
+    else playerStatus.value = t("playerStatusIdle");
+
+    emitTelemetry("player_state_change", {
+      state: next,
+      reason: reason || null,
+      trackUid: currentTrack.value?.uid || null,
+      source: currentTrack.value?.source || null,
+    });
+  }
+
+  function classifyPlaybackError(error: unknown): PlayerErrorType {
+    const message = String((error as any)?.message || error || "").toLowerCase();
+    if (message.includes("detail") || message.includes("invalid") || message.includes("empty")) return "detail_fetch_failed";
+    if (message.includes("no playable") || message.includes("candidate")) return "audio_candidate_exhausted";
+    if (message.includes("src") || message.includes("audio_url")) return "audio_src_empty";
+    if (message.includes("network") || message.includes("cors") || message.includes("fetch")) return "network_or_cors";
+    if (message.includes("play") || message.includes("notallowederror") || message.includes("aborterror")) return "audio_play_rejected";
+    return "unknown";
+  }
 
   async function updateLyricHighlight(time: number) {
     if (!lyricLines.value.length) return;
@@ -90,10 +130,9 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     }
   }
 
-  async function ensureTrackDetails(track: Track) {
-    if (track.detailsLoaded && track.audioUrl && (track.lrc || !track.lrcUrl)) return;
-
-    playerStatus.value = t("playerStatusLoading");
+  async function ensureTrackDetails(track: Track, options?: { force?: boolean }) {
+    const force = !!options?.force;
+    if (!force && track.detailsLoaded && track.audioUrl && (track.lrc || !track.lrcUrl)) return;
 
     if (track.source === "migu") {
       const requestNum = track.requestNum || perSourceCurrentLimit.migu || perSourceLimit.value;
@@ -112,9 +151,48 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     await applyQQDetails(track);
   }
 
+  function resolveList(type: PlayContextType, playlistId?: string) {
+    if (type === "results") return interleavedResults.value;
+    if (type === "favorites") return favorites.value;
+    return playlists.value.find((playlist) => playlist.id === (playlistId || selectedPlaylistId.value))?.tracks || [];
+  }
+
+  async function autoSkipAfterFailure() {
+    const list = resolveList(playContext.type, playContext.playlistId || undefined);
+    if (!list.length) {
+      setPlaybackState("idle", "auto_skip_no_list");
+      return;
+    }
+
+    if (consecutiveFatalFailures >= list.length) {
+      setPlaybackState("error", "auto_skip_exhausted");
+      showToast(t("toastPlayError"));
+      emitTelemetry("player_auto_skip_exhausted", {
+        failures: consecutiveFatalFailures,
+        listLength: list.length,
+      });
+      return;
+    }
+
+    let nextIndex = playContext.index;
+    if (nextIndex < 0 || nextIndex >= list.length) nextIndex = 0;
+    nextIndex = (nextIndex + 1) % list.length;
+
+    showToast(t("toastPlayAutoSkipped"));
+    emitTelemetry("player_auto_skip", {
+      fromIndex: playContext.index,
+      toIndex: nextIndex,
+      contextType: playContext.type,
+      playlistId: playContext.playlistId,
+    });
+
+    await playFromList(playContext.type, nextIndex, playContext.playlistId || undefined);
+  }
+
   async function playTrack(track: Track, context?: PlayContext) {
     const reqId = ++playRequestId;
     currentTrack.value = track;
+    lastError.value = null;
 
     if (context) {
       playContext.type = context.type;
@@ -122,41 +200,80 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
       playContext.playlistId = context.playlistId;
     }
 
-    playerStatus.value = t("playerStatusLoading");
+    setPlaybackState("loading", "play_request");
+    emitTelemetry("player_start_request", {
+      uid: track.uid,
+      source: track.source,
+      contextType: playContext.type,
+      playlistId: playContext.playlistId,
+      index: playContext.index,
+    });
+
     lyricLines.value = track.lrc ? parseLRC(track.lrc) : [];
     currentLyricIndex.value = -1;
 
-    try {
-      await ensureTrackDetails(track);
-      if (reqId !== playRequestId) return;
+    for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt += 1) {
+      try {
+        if (attempt > 1) {
+          showToast(`${t("toastPlayRetrying")} (${attempt - 1}/${MAX_RETRIES})`);
+          emitTelemetry("player_retry", {
+            uid: track.uid,
+            source: track.source,
+            attempt: attempt - 1,
+          });
+        }
 
-      lyricLines.value = track.lrc ? parseLRC(track.lrc) : [];
-      currentLyricIndex.value = -1;
+        await ensureTrackDetails(track, { force: attempt > 1 });
+        if (reqId !== playRequestId) return;
 
-      if (!audioRef.value || !track.audioUrl) {
-        playerStatus.value = t("playerStatusIdle");
-        showToast(t("toastPlayError"));
+        lyricLines.value = track.lrc ? parseLRC(track.lrc) : [];
+        currentLyricIndex.value = -1;
+
+        if (!audioRef.value || !track.audioUrl) {
+          throw new Error("audio_src_empty");
+        }
+
+        const playable = await tryStartAudio(audioRef.value, buildAudioCandidates(track.audioUrl));
+        if (!playable) throw new Error("no playable audio candidate");
+        if (reqId !== playRequestId) return;
+
+        track.audioUrl = audioRef.value.currentSrc || track.audioUrl;
+        consecutiveFatalFailures = 0;
+        setPlaybackState("playing", attempt > 1 ? "recovered" : "play_started");
+
+        if (attempt > 1) {
+          emitTelemetry("player_recover_success", {
+            uid: track.uid,
+            source: track.source,
+            attemptsUsed: attempt - 1,
+          });
+        }
         return;
+      } catch (error) {
+        if (reqId !== playRequestId) return;
+        const classified = classifyPlaybackError(error);
+        lastError.value = classified;
+        console.error(error);
+
+        emitTelemetry("player_error", {
+          uid: track.uid,
+          source: track.source,
+          attempt,
+          maxAttempts: MAX_RETRIES + 1,
+          errorType: classified,
+          message: String((error as any)?.message || error || ""),
+        });
+
+        if (attempt <= MAX_RETRIES) continue;
       }
-
-      const playable = await tryStartAudio(audioRef.value, buildAudioCandidates(track.audioUrl));
-      if (!playable) throw new Error("no playable audio candidate");
-      if (reqId !== playRequestId) return;
-
-      track.audioUrl = audioRef.value.currentSrc || track.audioUrl;
-      playerStatus.value = t("playerStatusPlaying");
-    } catch (error) {
-      if (reqId !== playRequestId) return;
-      console.error(error);
-      playerStatus.value = t("playerStatusIdle");
-      showToast(t("toastPlayError"));
     }
-  }
 
-  function resolveList(type: PlayContextType, playlistId?: string) {
-    if (type === "results") return interleavedResults.value;
-    if (type === "favorites") return favorites.value;
-    return playlists.value.find((playlist) => playlist.id === (playlistId || selectedPlaylistId.value))?.tracks || [];
+    if (reqId !== playRequestId) return;
+
+    consecutiveFatalFailures += 1;
+    setPlaybackState("error", "play_failed_exhausted");
+    showToast(t("toastPlayError"));
+    await autoSkipAfterFailure();
   }
 
   async function playFromList(type: PlayContextType, index: number, playlistId?: string) {
@@ -205,7 +322,10 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     if (isPlaying.value) {
       audioRef.value.pause();
     } else {
-      await audioRef.value.play().catch(() => undefined);
+      setPlaybackState("loading", "resume_request");
+      await audioRef.value.play().catch(() => {
+        setPlaybackState("paused", "resume_failed");
+      });
     }
   }
 
@@ -235,17 +355,30 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
 
   function onAudioPlay() {
     isPlaying.value = true;
-    playerStatus.value = t("playerStatusPlaying");
+    setPlaybackState("playing", "audio_play_event");
   }
 
   function onAudioPause() {
     isPlaying.value = false;
-    playerStatus.value = t("playerStatusPaused");
     audioLevel.value = 0;
+    if (playbackState.value !== "ended" && playbackState.value !== "error") {
+      setPlaybackState("paused", "audio_pause_event");
+    }
+  }
+
+  function onAudioWaiting() {
+    setPlaybackState("buffering", "audio_waiting_event");
+  }
+
+  function onAudioCanPlay() {
+    if (isPlaying.value && (playbackState.value === "buffering" || playbackState.value === "loading")) {
+      setPlaybackState("playing", "audio_canplay_event");
+    }
   }
 
   async function onAudioEnded() {
     audioLevel.value = 0;
+    setPlaybackState("ended", "audio_ended_event");
     await playNext("next");
   }
 
@@ -254,7 +387,7 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
   }
 
   function setIdleStatus() {
-    playerStatus.value = t("playerStatusIdle");
+    setPlaybackState("idle", "set_idle");
   }
 
   function syncAudioPreferences(volume: number, muted: boolean) {
@@ -271,6 +404,8 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     currentLyricIndex,
     isPlaying,
     playerStatus,
+    playbackState,
+    lastError,
     currentTimeText,
     totalTimeText,
     progressRatio,
@@ -287,6 +422,8 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     onAudioTimeUpdate,
     onAudioPlay,
     onAudioPause,
+    onAudioWaiting,
+    onAudioCanPlay,
     onAudioEnded,
     toggleLyricsAlt,
     setIdleStatus,

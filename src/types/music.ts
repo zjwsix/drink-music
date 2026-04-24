@@ -5,6 +5,7 @@ export type Source = "migu" | "netease" | "qq" | "kuwo";
 export type PlayMode = "list" | "single" | "shuffle";
 export type PlayContextType = "results" | "favorites" | "playlist";
 export type Lang = "zh" | "en";
+export type PlaybackState = "idle" | "loading" | "buffering" | "playing" | "paused" | "ended" | "error";
 
 export interface Track {
   uid: string;
@@ -39,4 +40,18 @@ export interface Playlist {
 export interface LyricLine {
   time: number;
   text: string;
+}
+
+export interface PlaybackSession {
+  version: 1;
+  queueType: PlayContextType;
+  playlistId: string | null;
+  trackUid: string | null;
+  trackSource: Source | null;
+  index: number;
+  currentTime: number;
+  playMode: PlayMode;
+  volume: number;
+  muted: boolean;
+  updatedAt: number;
 }

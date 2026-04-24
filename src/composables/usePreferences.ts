@@ -1,22 +1,60 @@
 ﻿/**
- * 偏好模块：管理语言、播放模式、音量、静音等用户偏好，并负责本地持久化。
+ * 偏好模块：管理语言、播放模式、音量、静音与系统控制设置，并负责本地持久化。
  */
 import { ref } from "vue";
 import { LS } from "../constants/storage";
 import type { Lang, PlayMode } from "../types/music";
-import { saveJson } from "../utils/storage";
+import {
+  DEFAULT_CONTROL_SETTINGS,
+  DEFAULT_SHORTCUT_BINDINGS,
+  type ControlSettings,
+  type ShortcutBindings,
+} from "../types/systemControl";
+import { loadJson, saveJson } from "../utils/storage";
+
+function sanitizeShortcutBindings(value: unknown): ShortcutBindings {
+  const input = (value || {}) as Partial<ShortcutBindings>;
+  return {
+    playPause: typeof input.playPause === "string" && input.playPause.trim() ? input.playPause : DEFAULT_SHORTCUT_BINDINGS.playPause,
+    next: typeof input.next === "string" && input.next.trim() ? input.next : DEFAULT_SHORTCUT_BINDINGS.next,
+    prev: typeof input.prev === "string" && input.prev.trim() ? input.prev : DEFAULT_SHORTCUT_BINDINGS.prev,
+    mute: typeof input.mute === "string" && input.mute.trim() ? input.mute : DEFAULT_SHORTCUT_BINDINGS.mute,
+  };
+}
+
+function sanitizeControlSettings(value: unknown): ControlSettings {
+  const input = (value || {}) as Partial<ControlSettings>;
+  return {
+    backgroundPlayEnabled:
+      typeof input.backgroundPlayEnabled === "boolean"
+        ? input.backgroundPlayEnabled
+        : DEFAULT_CONTROL_SETTINGS.backgroundPlayEnabled,
+    closeBehavior:
+      input.closeBehavior === "exit_app" || input.closeBehavior === "minimize_to_tray"
+        ? input.closeBehavior
+        : DEFAULT_CONTROL_SETTINGS.closeBehavior,
+    globalShortcutEnabled:
+      typeof input.globalShortcutEnabled === "boolean"
+        ? input.globalShortcutEnabled
+        : DEFAULT_CONTROL_SETTINGS.globalShortcutEnabled,
+    shortcutBindings: sanitizeShortcutBindings(input.shortcutBindings),
+  };
+}
 
 export function usePreferences() {
   const language = ref<Lang>("zh");
   const playMode = ref<PlayMode>("list");
   const muted = ref(false);
   const volume = ref(0.8);
+  const controlSettings = ref<ControlSettings>({ ...DEFAULT_CONTROL_SETTINGS });
 
   function persistPreferences() {
     saveJson(LS.playMode, playMode.value);
     saveJson(LS.volume, volume.value);
     saveJson(LS.muted, muted.value);
     saveJson(LS.lang, language.value);
+    saveJson(LS.controlSettings, controlSettings.value);
+    saveJson(LS.shortcutBindings, controlSettings.value.shortcutBindings);
   }
 
   function loadPreferences() {
@@ -33,10 +71,31 @@ export function usePreferences() {
 
     const savedMuted = localStorage.getItem(LS.muted);
     if (savedMuted === "true" || savedMuted === "false") muted.value = savedMuted === "true";
+
+    const mergedControlSettings = sanitizeControlSettings(loadJson<unknown>(LS.controlSettings, DEFAULT_CONTROL_SETTINGS));
+    const legacyShortcutBindings = sanitizeShortcutBindings(loadJson<unknown>(LS.shortcutBindings, DEFAULT_SHORTCUT_BINDINGS));
+    controlSettings.value = {
+      ...mergedControlSettings,
+      shortcutBindings: sanitizeShortcutBindings({
+        ...legacyShortcutBindings,
+        ...mergedControlSettings.shortcutBindings,
+      }),
+    };
   }
 
   function setLanguage(lang: Lang) {
     language.value = lang;
+    persistPreferences();
+  }
+
+  function updateControlSettings(patch: Partial<ControlSettings>) {
+    controlSettings.value = sanitizeControlSettings({
+      ...controlSettings.value,
+      ...patch,
+      shortcutBindings: patch.shortcutBindings
+        ? sanitizeShortcutBindings({ ...controlSettings.value.shortcutBindings, ...patch.shortcutBindings })
+        : controlSettings.value.shortcutBindings,
+    });
     persistPreferences();
   }
 
@@ -45,8 +104,10 @@ export function usePreferences() {
     playMode,
     muted,
     volume,
+    controlSettings,
     persistPreferences,
     loadPreferences,
     setLanguage,
+    updateControlSettings,
   };
 }
