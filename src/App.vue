@@ -1,202 +1,19 @@
-<script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+﻿<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { TEXT, type TextKey } from "./constants/text";
+import type { Source, Track } from "./types/music";
+import { useLibrary } from "./composables/useLibrary";
+import { useKeyboardShortcuts } from "./composables/useKeyboardShortcuts";
+import { useMusicPlayer } from "./composables/useMusicPlayer";
+import { usePlaybackUi } from "./composables/usePlaybackUi";
+import { useMusicSearch } from "./composables/useMusicSearch";
+import { usePreferences } from "./composables/usePreferences";
+import { useToast } from "./composables/useToast";
+import { useVisualEffects } from "./composables/useVisualEffects";
 
-type Source = "migu" | "netease" | "qq" | "kuwo";
-type PlayMode = "list" | "single" | "shuffle";
-type PlayContextType = "results" | "favorites" | "playlist";
-type Lang = "zh" | "en";
-
-interface Track {
-  uid: string;
-  source: Source;
-  displayIndex: number;
-  keyword: string;
-  title: string;
-  artist: string;
-  album: string;
-  cover: string | null;
-  audioUrl: string | null;
-  lrc: string | null;
-  lrcUrl: string | null;
-  detailsLoaded: boolean;
-  quality: string | null;
-  qualityLabel: string | null;
-  songid?: string;
-  qqId?: string;
-  songMid?: string;
-  qqSearchKey?: string;
-  qqQualityText?: string | null;
-  requestNum?: number;
-  pageUrl?: string | null;
-}
-
-interface Playlist {
-  id: string;
-  name: string;
-  tracks: Track[];
-}
-
-interface LyricLine {
-  time: number;
-  text: string;
-}
-
-const TEXT = {
-  zh: {
-    appTitle: "Drink Music",
-    searchTitle: "Search",
-    searchSubtitle: "Migu / Netease / QQ / Kuwo",
-    searchButton: "Search",
-    loadMore: "Load More",
-    searchStatusIdle: "Type keyword and search",
-    searchStatusSearching: "Searching...",
-    searchStatusDone: "Search done",
-    searchStatusNoSource: "Select at least one source",
-    playerTitle: "Player",
-    playerSubtitle: "Lyric highlight",
-    playerStatusIdle: "Idle",
-    playerStatusLoading: "Loading",
-    playerStatusPlaying: "Playing",
-    playerStatusPaused: "Paused",
-    lyricsEmpty: "No lyrics",
-    playlistTitle: "Playlist",
-    tabResults: "Results",
-    tabFavorites: "Favorites",
-    tabCustomLists: "Playlists",
-    playlistInfoResults: "Search results",
-    playlistInfoFavorites: "Favorites",
-    playlistInfoPlaylist: "Playlist",
-    newPlaylist: "New",
-    modalNewPlaylistTitle: "Create playlist",
-    modalNewPlaylistDesc: "Input playlist name",
-    modalConfirm: "Confirm",
-    modalCancel: "Cancel",
-    sourceMigu: "Migu",
-    sourceNetease: "Netease",
-    sourceQQ: "QQ",
-    sourceKuwo: "Kuwo",
-    toastNeedKeyword: "Input keyword first",
-    toastSearchError: "Search failed",
-    toastNoMore: "No more results",
-    toastPlayError: "Playback failed",
-    toastAddedFavorite: "Added favorite",
-    toastRemovedFavorite: "Removed favorite",
-    toastDownloadNotReady: "Track not ready",
-    toastNeedPlaylistSelected: "Select playlist first",
-    toastNoCurrentTrack: "No current track",
-    toastAlreadyInList: "Already in list",
-    toastAddedToPlaylist: "Added to playlist",
-    toastPlaylistCreated: "Playlist created",
-    toastPlaylistEmpty: "List is empty",
-    toastPlaymodeList: "Play mode list",
-    toastPlaymodeSingle: "Play mode single",
-    toastPlaymodeShuffle: "Play mode shuffle",
-    shortcutHint: "Space play/pause, arrows seek/volume, N/P next/prev, F favorite",
-    shortcutPanelTitle: "Shortcuts",
-    shortcutPanelDesc: "Keyboard shortcuts",
-  },
-  en: {
-    appTitle: "Drink Music",
-    searchTitle: "Search",
-    searchSubtitle: "Migu / Netease / QQ / Kuwo",
-    searchButton: "Search",
-    loadMore: "Load More",
-    searchStatusIdle: "Type keyword and search",
-    searchStatusSearching: "Searching...",
-    searchStatusDone: "Search done",
-    searchStatusNoSource: "Select at least one source",
-    playerTitle: "Player",
-    playerSubtitle: "Lyric highlight",
-    playerStatusIdle: "Idle",
-    playerStatusLoading: "Loading",
-    playerStatusPlaying: "Playing",
-    playerStatusPaused: "Paused",
-    lyricsEmpty: "No lyrics",
-    playlistTitle: "Playlist",
-    tabResults: "Results",
-    tabFavorites: "Favorites",
-    tabCustomLists: "Playlists",
-    playlistInfoResults: "Search results",
-    playlistInfoFavorites: "Favorites",
-    playlistInfoPlaylist: "Playlist",
-    newPlaylist: "New",
-    modalNewPlaylistTitle: "Create playlist",
-    modalNewPlaylistDesc: "Input playlist name",
-    modalConfirm: "Confirm",
-    modalCancel: "Cancel",
-    sourceMigu: "Migu",
-    sourceNetease: "Netease",
-    sourceQQ: "QQ",
-    sourceKuwo: "Kuwo",
-    toastNeedKeyword: "Input keyword first",
-    toastSearchError: "Search failed",
-    toastNoMore: "No more results",
-    toastPlayError: "Playback failed",
-    toastAddedFavorite: "Added favorite",
-    toastRemovedFavorite: "Removed favorite",
-    toastDownloadNotReady: "Track not ready",
-    toastNeedPlaylistSelected: "Select playlist first",
-    toastNoCurrentTrack: "No current track",
-    toastAlreadyInList: "Already in list",
-    toastAddedToPlaylist: "Added to playlist",
-    toastPlaylistCreated: "Playlist created",
-    toastPlaylistEmpty: "List is empty",
-    toastPlaymodeList: "Play mode list",
-    toastPlaymodeSingle: "Play mode single",
-    toastPlaymodeShuffle: "Play mode shuffle",
-    shortcutHint: "Space play/pause, arrows seek/volume, N/P next/prev, F favorite",
-    shortcutPanelTitle: "Shortcuts",
-    shortcutPanelDesc: "Keyboard shortcuts",
-  },
-} as const;
-type TextKey = keyof typeof TEXT.zh;
-
-const LS = {
-  lang: "drinkmusic.lang",
-  favorites: "drinkmusic.favorites",
-  playlists: "drinkmusic.playlists",
-  playMode: "drinkmusic.playMode",
-  volume: "drinkmusic.volume",
-  muted: "drinkmusic.muted",
-} as const;
-
-const language = ref<Lang>("zh");
-const perSourceLimit = ref(10);
-const enabledSources = reactive<Record<Source, boolean>>({ migu: true, netease: true, qq: true, kuwo: true });
-const perSourceCurrentLimit = reactive<Record<Source, number>>({ migu: 10, netease: 10, qq: 10, kuwo: 10 });
-const perSourcePage = reactive<Record<Source, number>>({ migu: 1, netease: 1, qq: 1, kuwo: 1 });
-
-const searchKeyword = ref("");
-const searchResults = ref<Track[]>([]);
-const trackMap = new Map<string, Track>();
-const favorites = ref<Track[]>([]);
-const playlists = ref<Playlist[]>([]);
-const currentTrack = ref<Track | null>(null);
-const playContext = reactive<{ type: PlayContextType; index: number; playlistId: string | null }>({ type: "results", index: -1, playlistId: null });
-const playMode = ref<PlayMode>("list");
-const activeTab = ref<PlayContextType>("results");
-const selectedPlaylistId = ref("");
-const lyricsAlt = ref(false);
-
-const lyricLines = ref<LyricLine[]>([]);
-const currentLyricIndex = ref(-1);
-const isPlaying = ref(false);
-const muted = ref(false);
-const volume = ref(0.8);
-const searchInProgress = ref(false);
-const noMoreResults = ref(false);
-const searchStatus = ref("");
-const playerStatus = ref("");
-const currentTimeText = ref("00:00");
-const totalTimeText = ref("00:00");
-const progressRatio = ref(0);
-const playlistNameInput = ref("");
-
+// UI 交互状态：弹窗与常用 DOM 引用。
 const shortcutModalVisible = ref(false);
 const playlistModalVisible = ref(false);
-const toastVisible = ref(false);
-const toastText = ref("");
-
 const audioRef = ref<HTMLAudioElement | null>(null);
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const miniListRef = ref<HTMLDivElement | null>(null);
@@ -204,648 +21,199 @@ const playlistMainRef = ref<HTMLDivElement | null>(null);
 const lyricsContainerRef = ref<HTMLDivElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
-let particlesRaf = 0;
-let audioLevel = 0;
-let searchRequestId = 0;
-let playRequestId = 0;
+// 提示模块：统一 toast 展示。
+const { toastVisible, toastText, showToast, clearToastTimer } = useToast();
 
-const t = (k: TextKey) => TEXT[language.value][k] ?? TEXT.zh[k] ?? k;
-const sourceTextKey: Record<Source, TextKey> = { migu: "sourceMigu", netease: "sourceNetease", qq: "sourceQQ", kuwo: "sourceKuwo" };
-const sourceLabel = (s: Source) => t(sourceTextKey[s]);
-const enabledSourceList = computed(() => (Object.keys(enabledSources) as Source[]).filter((k) => enabledSources[k]));
-const interleavedResults = computed(() => getInterleavedSearchList());
-const currentPlaylist = computed(() => playlists.value.find((p) => p.id === selectedPlaylistId.value) ?? null);
-const activeList = computed(() => (activeTab.value === "results" ? interleavedResults.value : activeTab.value === "favorites" ? favorites.value : currentPlaylist.value?.tracks ?? []));
-const currentTrackTitle = computed(() => currentTrack.value?.title || "No track selected");
-const currentTrackArtist = computed(() => currentTrack.value?.artist || "");
-const currentTrackCover = computed(() => currentTrack.value?.cover || "");
-const currentTrackQuality = computed(() => currentTrack.value?.qualityLabel || "");
+// 偏好模块：语言、播放模式、音量和静音。
+const { language, playMode, muted, volume, persistPreferences, loadPreferences, setLanguage } = usePreferences();
+
+const t = (key: TextKey) => TEXT[language.value][key] ?? TEXT.zh[key] ?? key;
+
+// 搜索模块：统一管理检索状态与分页策略。
+const {
+  perSourceLimit,
+  enabledSources,
+  perSourceCurrentLimit,
+  searchKeyword,
+  searchInProgress,
+  searchStatus,
+  enabledSourceList,
+  interleavedResults,
+  requestMoreResults: requestMoreResultsInternal,
+  submitSearch: submitSearchInternal,
+  canAutoLoadMore,
+  setIdleStatus,
+} = useMusicSearch({ t, showToast });
+
+// 曲库模块：收藏、歌单、标签页与集合持久化。
+const {
+  favorites,
+  playlists,
+  activeTab,
+  selectedPlaylistId,
+  playlistNameInput,
+  activeList,
+  playlistInfoText,
+  loadCollections,
+  isFavorite,
+  toggleFavoriteCurrent,
+  toggleFavoriteTrack,
+  addCurrentToPlaylist,
+  createPlaylist,
+} = useLibrary({
+  t,
+  showToast,
+  interleavedResults,
+});
+
+// 播放模块：统一管理播放、歌词和进度状态。
+const {
+  currentTrack,
+  playContext,
+  lyricsAlt,
+  lyricLines,
+  currentLyricIndex,
+  isPlaying,
+  playerStatus,
+  currentTimeText,
+  totalTimeText,
+  progressRatio,
+  audioLevel,
+  currentTrackTitle,
+  currentTrackArtist,
+  currentTrackCover,
+  currentTrackQuality,
+  playFromList,
+  playNext,
+  togglePlayPause,
+  onProgressClick,
+  onAudioTimeUpdate,
+  onAudioPlay,
+  onAudioPause,
+  onAudioEnded,
+  toggleLyricsAlt,
+  setIdleStatus: setPlayerIdleStatus,
+  syncAudioPreferences,
+} = useMusicPlayer({
+  t,
+  showToast,
+  perSourceLimit,
+  perSourceCurrentLimit,
+  playMode,
+  interleavedResults,
+  favorites,
+  playlists,
+  selectedPlaylistId,
+  audioRef,
+  lyricsContainerRef,
+});
+
+const sourceTextKey: Record<Source, TextKey> = {
+  migu: "sourceMigu",
+  netease: "sourceNetease",
+  qq: "sourceQQ",
+  kuwo: "sourceKuwo",
+};
+const sourceLabel = (source: Source) => t(sourceTextKey[source]);
 const trackSourceLabel = computed(() => (currentTrack.value ? sourceLabel(currentTrack.value.source) : ""));
-const favActive = computed(() => !!currentTrack.value && favorites.value.some((x) => x.uid === currentTrack.value!.uid));
-const playlistInfoText = computed(() => activeTab.value === "results" ? t("playlistInfoResults") : activeTab.value === "favorites" ? t("playlistInfoFavorites") : currentPlaylist.value ? `${t("playlistInfoPlaylist")} - ${currentPlaylist.value.name}` : t("playlistInfoPlaylist"));
+const favActive = computed(() => isFavorite(currentTrack.value));
 
-function saveJson(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-function loadJson<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
-function persistPreferences() { saveJson(LS.playMode, playMode.value); saveJson(LS.volume, volume.value); saveJson(LS.muted, muted.value); saveJson(LS.lang, language.value); }
-function persistCollections() { saveJson(LS.favorites, favorites.value); saveJson(LS.playlists, playlists.value); }
+// 视觉模块：统一处理背景粒子与点击涟漪。
+const { setupParticles, setupRipple } = useVisualEffects({ canvasRef, audioLevel });
 
-function showToast(msg: string) {
-  toastText.value = msg;
-  toastVisible.value = true;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastVisible.value = false; }, 1800);
+function onLanguageChange(lang: "zh" | "en") {
+  setLanguage(lang);
 }
 
-function formatTime(sec: number) {
-  if (!Number.isFinite(sec) || sec < 0) sec = 0;
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-function inferQualityFromUrl(url: string | null) {
-  if (!url) return { tag: null, label: null };
-  const ext = (url.split("?")[0].match(/\.([a-z0-9]+)$/i)?.[1] || "").toLowerCase();
-  if (["flac", "wav", "ape", "alac", "aiff"].includes(ext)) return { tag: "lossless", label: "LOSSLESS" };
-  return { tag: "320k", label: "320K" };
-}
-
-function buildAudioCandidates(url: string | null) {
-  if (!url) return [];
-  const set = new Set<string>();
-  const raw = url.trim();
-  const push = (u: string) => { if (u) set.add(u); };
-  push(raw);
-  try {
-    const decoded = decodeURIComponent(raw);
-    push(decoded);
-  } catch {}
-  if (/^http:\/\//i.test(raw)) push(raw.replace(/^http:\/\//i, "https://"));
-  return Array.from(set);
-}
-
-async function tryStartAudio(urls: string[]) {
-  if (!audioRef.value || !urls.length) return false;
-  const audio = audioRef.value;
-  let lastError: unknown = null;
-  for (const u of urls) {
-    try {
-      audio.pause();
-      audio.src = u;
-      audio.load();
-      await audio.play();
-      return true;
-    } catch (e) {
-      lastError = e;
-      console.warn("play candidate failed", u, e);
-    }
-  }
-  if (lastError) throw lastError;
-  return false;
-}
-
-function parseLRC(txt: string | null): LyricLine[] {
-  if (!txt) return [];
-  const reg = /\[(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?\]/;
-  const out: LyricLine[] = [];
-  for (const line of txt.split(/\r?\n/)) {
-    const m = reg.exec(line);
-    if (!m) continue;
-    const text = line.replace(reg, "").trim();
-    if (!text) continue;
-    const min = parseInt(m[1], 10) || 0;
-    const sec = parseInt(m[2], 10) || 0;
-    const ms = m[3] ? parseInt(m[3].padEnd(3, "0"), 10) : 0;
-    out.push({ time: min * 60 + sec + ms / 1000, text });
-  }
-  out.sort((a, b) => a.time - b.time);
-  return out;
-}
-
-async function updateLyricHighlight(time: number) {
-  if (!lyricLines.value.length) return;
-  let idx = currentLyricIndex.value;
-  if (idx < 0 || idx >= lyricLines.value.length || time < lyricLines.value[idx].time || (idx + 1 < lyricLines.value.length && time >= lyricLines.value[idx + 1].time)) {
-    idx = lyricLines.value.findIndex((l, i) => {
-      const n = lyricLines.value[i + 1];
-      return n ? time >= l.time - 0.05 && time < n.time - 0.05 : time >= l.time - 0.05;
-    });
-  }
-  if (idx < 0 || idx === currentLyricIndex.value) return;
-  currentLyricIndex.value = idx;
-  await nextTick();
-  const box = lyricsContainerRef.value;
-  const active = box?.querySelector<HTMLElement>(`.lyrics-line[data-index="${idx}"]`);
-  if (box && active) box.scrollTo({ top: active.offsetTop - box.clientHeight * 0.45, behavior: "smooth" });
-}
-
-function getInterleavedSearchList() {
-  const grouped: Record<Source, Track[]> = { migu: [], netease: [], qq: [], kuwo: [] };
-  for (const tr of searchResults.value) grouped[tr.source].push(tr);
-  for (const s of Object.keys(grouped) as Source[]) grouped[s].sort((a, b) => a.displayIndex - b.displayIndex);
-  const order: Source[] = ["migu", "netease", "qq", "kuwo"];
-  const ptr: Record<Source, number> = { migu: 0, netease: 0, qq: 0, kuwo: 0 };
-  const out: Track[] = [];
-  let added = true;
-  while (added) {
-    added = false;
-    for (const s of order) {
-      if (ptr[s] < grouped[s].length) {
-        out.push(grouped[s][ptr[s]]);
-        ptr[s] += 1;
-        added = true;
-      }
-    }
-  }
-  return out;
-}
-
-async function searchMigu(kw: string, limit: number) {
-  const url = `https://api.xcvts.cn/api/music/migu?gm=${encodeURIComponent(kw)}&n=&num=${encodeURIComponent(limit)}&type=json`;
-  let added = 0;
-  try {
-    const json = await (await fetch(url)).json();
-    if (json.code !== 200 || !Array.isArray(json.data)) return 0;
-    for (const it of json.data) {
-      const uid = `migu-${kw}-${it.n}-${it.title}-${it.singer}`;
-      if (trackMap.has(uid)) continue;
-      const tr: Track = { uid, source: "migu", displayIndex: it.n || 0, keyword: kw, requestNum: limit, title: it.title || "", artist: it.singer || "", album: "", cover: null, audioUrl: null, lrc: null, lrcUrl: null, detailsLoaded: false, quality: null, qualityLabel: null };
-      trackMap.set(uid, tr);
-      searchResults.value.push(tr);
-      added += 1;
-    }
-  } catch (e) { console.error("migu", e); }
-  return added;
-}
-
-async function searchNetease(kw: string, page: number, num: number) {
-  const url = `https://api.vkeys.cn/v2/music/netease?word=${encodeURIComponent(kw)}&page=${encodeURIComponent(page)}&num=${encodeURIComponent(num)}`;
-  let added = 0;
-  try {
-    const json = await (await fetch(url)).json();
-    if (json.code !== 200 || !Array.isArray(json.data)) return 0;
-    json.data.forEach((it: any, idx: number) => {
-      const songId = String(it.id || "");
-      if (!songId) return;
-      const uid = `netease-${songId}`;
-      if (trackMap.has(uid)) return;
-      const tr: Track = { uid, source: "netease", displayIndex: (Math.max(1, page) - 1) * Math.max(1, num) + idx + 1, keyword: kw, songid: songId, title: it.song || "", artist: it.singer || "", album: it.album || "", cover: it.cover || null, audioUrl: null, lrc: null, lrcUrl: null, detailsLoaded: false, quality: null, qualityLabel: null };
-      trackMap.set(uid, tr);
-      searchResults.value.push(tr);
-      added += 1;
-    });
-  } catch (e) { console.error("netease", e); }
-  return added;
-}
-
-async function searchQQ(kw: string, limit: number) {
-  const url = `https://tang.api.s01s.cn/music_open_api.php?msg=${encodeURIComponent(kw)}&type=json`;
-  let added = 0;
-  try {
-    const json = await (await fetch(url)).json();
-    const data = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
-    data.slice(0, limit || data.length).forEach((it: any, idx: number) => {
-      const mid = String(it.song_mid || "");
-      if (!mid) return;
-      const uid = `qq-${mid}`;
-      if (trackMap.has(uid)) return;
-      const tr: Track = { uid, source: "qq", displayIndex: idx + 1, keyword: kw, qqSearchKey: kw, qqId: mid, songid: mid, songMid: mid, title: it.song_title || "", artist: it.singer_name || "", album: "", cover: null, audioUrl: null, lrc: null, lrcUrl: null, detailsLoaded: false, quality: null, qualityLabel: null, qqQualityText: it.pay || null };
-      trackMap.set(uid, tr);
-      searchResults.value.push(tr);
-      added += 1;
-    });
-  } catch (e) { console.error("qq", e); }
-  return added;
-}
-
-async function searchKuwo(kw: string, limit: number) {
-  const url = `https://kw-api.cenguigui.cn/?name=${encodeURIComponent(kw)}&page=1&limit=${encodeURIComponent(limit)}`;
-  let added = 0;
-  try {
-    const json = await (await fetch(url)).json();
-    if (json.code !== 200 || !Array.isArray(json.data)) return 0;
-    json.data.forEach((it: any, idx: number) => {
-      const rid = String(it.rid || "");
-      if (!rid) return;
-      const uid = `kuwo-${rid}`;
-      if (trackMap.has(uid)) return;
-      const tr: Track = { uid, source: "kuwo", displayIndex: idx + 1, keyword: kw, songid: rid, title: it.name || "", artist: it.artist || "", album: it.album || "", cover: it.pic || null, audioUrl: null, lrc: null, lrcUrl: null, detailsLoaded: false, quality: null, qualityLabel: null };
-      trackMap.set(uid, tr);
-      searchResults.value.push(tr);
-      added += 1;
-    });
-  } catch (e) { console.error("kuwo", e); }
-  return added;
-}
-
-async function searchAllSources(reset: boolean) {
-  if (!searchKeyword.value.trim()) { showToast(t("toastNeedKeyword")); return; }
-  if (!enabledSourceList.value.length) { showToast(t("searchStatusNoSource")); return; }
-  const reqId = ++searchRequestId;
-  searchInProgress.value = true;
-  searchStatus.value = t("searchStatusSearching");
-
-  if (reset) {
-    (Object.keys(perSourceCurrentLimit) as Source[]).forEach((k) => (perSourceCurrentLimit[k] = perSourceLimit.value));
-    (Object.keys(perSourcePage) as Source[]).forEach((k) => (perSourcePage[k] = 1));
-    searchResults.value = [];
-    trackMap.clear();
-    noMoreResults.value = false;
-  }
-
-  const kw = searchKeyword.value.trim();
-  const tasks: Promise<number>[] = [];
-  for (const s of enabledSourceList.value) {
-    const limit = perSourceCurrentLimit[s] || perSourceLimit.value;
-    if (s === "migu") tasks.push(searchMigu(kw, limit));
-    if (s === "netease") tasks.push(searchNetease(kw, perSourcePage.netease || 1, perSourceLimit.value));
-    if (s === "qq") tasks.push(searchQQ(kw, limit));
-    if (s === "kuwo") tasks.push(searchKuwo(kw, limit));
-  }
-  let added = 0;
-  try {
-    const result = await Promise.all(tasks);
-    if (reqId !== searchRequestId) return;
-    added = result.reduce((a, b) => a + (b || 0), 0);
-  } catch (e) {
-    if (reqId !== searchRequestId) return;
-    console.error(e);
-    showToast(t("toastSearchError"));
-  }
-  if (reqId !== searchRequestId) return;
-  searchInProgress.value = false;
-  searchStatus.value = t("searchStatusDone");
-  if (!currentTrack.value && interleavedResults.value.length) await playFromList("results", 0);
-  if (!reset) {
-    if (added === 0) { noMoreResults.value = true; showToast(t("toastNoMore")); }
-    else noMoreResults.value = false;
-  }
-}
-
-async function fetchMiguDetails(track: Track) {
-  const num = track.requestNum || perSourceCurrentLimit.migu || perSourceLimit.value;
-  const url = `https://api.xcvts.cn/api/music/migu?gm=${encodeURIComponent(track.keyword)}&n=${encodeURIComponent(track.displayIndex || 1)}&num=${encodeURIComponent(num)}&type=json`;
-  const j = await (await fetch(url)).json();
-  if (j.code !== 200) throw new Error("migu detail failed");
-  track.title = j.title || track.title;
-  track.artist = j.singer || track.artist;
-  track.cover = j.cover || track.cover;
-  track.audioUrl = j.music_url || track.audioUrl;
-  track.lrcUrl = j.lrc_url || track.lrcUrl;
-  track.pageUrl = j.link || track.pageUrl || null;
-  const q = inferQualityFromUrl(track.audioUrl);
-  track.quality = q.tag;
-  track.qualityLabel = q.label;
-  if (track.lrcUrl && !track.lrc) { try { track.lrc = await (await fetch(track.lrcUrl)).text(); } catch {} }
-  track.detailsLoaded = true;
-}
-
-async function fetchNeteaseDetails(track: Track) {
-  if (!track.songid) return;
-  const metingApi = `https://api.qijieya.cn/meting/?type=song&id=${encodeURIComponent(track.songid)}`;
-  const j = await (await fetch(metingApi)).json();
-  if (!Array.isArray(j) || !j.length) throw new Error("netease detail empty");
-  const d = j[0] || {};
-  track.title = d.name || track.title;
-  track.artist = d.artist || track.artist;
-  track.audioUrl = d.url || track.audioUrl;
-  track.cover = d.pic || track.cover;
-  const q = inferQualityFromUrl(track.audioUrl);
-  track.quality = q.tag;
-  track.qualityLabel = q.label;
-  try {
-    const lyricApi = `https://api.vkeys.cn/v2/music/netease/lyric?id=${encodeURIComponent(track.songid)}`;
-    const lj = await (await fetch(lyricApi)).json();
-    if (lj && lj.code === 200 && lj.data) track.lrc = lj.data.lrc || track.lrc || null;
-  } catch {}
-  track.detailsLoaded = true;
-}
-
-async function fetchQQDetails(track: Track) {
-  const msg = (track.qqSearchKey || track.keyword || `${track.title} ${track.artist}`).trim();
-  const mid = (track.qqId || track.songMid || track.songid || "").trim();
-  if (!mid) return;
-  const url = `https://tang.api.s01s.cn/music_open_api.php?msg=${encodeURIComponent(msg)}&type=json&mid=${encodeURIComponent(mid)}`;
-  const d = await (await fetch(url)).json();
-  if (!d || typeof d !== "object" || !d.song_mid) throw new Error("qq detail invalid");
-  track.title = d.song_title || d.song_name || track.title;
-  track.artist = d.singer_name || track.artist;
-  track.album = d.album_name || d.album_title || track.album || "";
-  track.cover = d.album_pic || d.singer_pic || track.cover;
-  track.pageUrl = d.song_h5_url || track.pageUrl || null;
-  track.audioUrl = d.song_play_url_sq || d.song_play_url_pq || d.song_play_url_hq || d.song_play_url_standard || d.song_play_url_fq || d.song_play_url || track.audioUrl;
-  track.lrc = d.song_lyric || d.lyric || track.lrc;
-  const q = inferQualityFromUrl(track.audioUrl);
-  track.quality = q.tag;
-  track.qualityLabel = q.label;
-  track.detailsLoaded = true;
-}
-
-async function fetchKuwoDetails(track: Track) {
-  if (!track.songid) return;
-  const api = `https://kw-api.cenguigui.cn/?id=${encodeURIComponent(track.songid)}&type=song&level=zp&format=json`;
-  const j = await (await fetch(api)).json();
-  if (!j || j.code !== 200 || !j.data) throw new Error("kuwo detail failed");
-  const d = j.data;
-  track.title = d.name || track.title;
-  track.artist = d.artist || track.artist;
-  track.album = d.album || track.album;
-  track.cover = d.pic || track.cover;
-  track.audioUrl = d.url || track.audioUrl;
-  track.lrc = d.lyric || track.lrc || null;
-  track.lrcUrl = null;
-  const q = inferQualityFromUrl(track.audioUrl);
-  track.quality = q.tag;
-  track.qualityLabel = q.label;
-  track.detailsLoaded = true;
-}
-
-async function ensureTrackDetails(track: Track) {
-  if (track.detailsLoaded && track.audioUrl && (track.lrc || !track.lrcUrl)) return;
-  playerStatus.value = t("playerStatusLoading");
-  if (track.source === "migu") await fetchMiguDetails(track);
-  else if (track.source === "netease") await fetchNeteaseDetails(track);
-  else if (track.source === "kuwo") await fetchKuwoDetails(track);
-  else await fetchQQDetails(track);
-}
-
-async function playTrack(track: Track, context?: { type: PlayContextType; index: number; playlistId: string | null }) {
-  const reqId = ++playRequestId;
-  currentTrack.value = track;
-  if (context) { playContext.type = context.type; playContext.index = context.index; playContext.playlistId = context.playlistId; }
-  playerStatus.value = t("playerStatusLoading");
-  lyricLines.value = track.lrc ? parseLRC(track.lrc) : [];
-  currentLyricIndex.value = -1;
-  try {
-    await ensureTrackDetails(track);
-    if (reqId !== playRequestId) return;
-    lyricLines.value = track.lrc ? parseLRC(track.lrc) : [];
-    currentLyricIndex.value = -1;
-    if (!audioRef.value || !track.audioUrl) { playerStatus.value = t("playerStatusIdle"); showToast(t("toastPlayError")); return; }
-    const ok = await tryStartAudio(buildAudioCandidates(track.audioUrl));
-    if (!ok) throw new Error("no playable audio candidate");
-    if (reqId !== playRequestId) return;
-    track.audioUrl = audioRef.value.currentSrc || track.audioUrl;
-    playerStatus.value = t("playerStatusPlaying");
-  } catch (e) {
-    if (reqId !== playRequestId) return;
-    console.error(e);
-    playerStatus.value = t("playerStatusIdle");
-    showToast(t("toastPlayError"));
-  }
-}
-
-async function playFromList(type: PlayContextType, index: number, playlistId?: string) {
-  const list = type === "results" ? interleavedResults.value : type === "favorites" ? favorites.value : playlists.value.find((p) => p.id === (playlistId || selectedPlaylistId.value))?.tracks || [];
-  if (!list.length) { if (type !== "results") showToast(t("toastPlaylistEmpty")); return; }
-  if (index < 0) index = list.length - 1;
-  if (index >= list.length) index = 0;
-  const plId = type === "playlist" ? (playlistId || selectedPlaylistId.value || null) : null;
-  await playTrack(list[index], { type, index, playlistId: plId });
-}
-
-async function playNext(direction: "prev" | "next") {
-  const list = playContext.type === "results" ? interleavedResults.value : playContext.type === "favorites" ? favorites.value : playlists.value.find((p) => p.id === playContext.playlistId)?.tracks || [];
-  if (!list.length) return;
-  let idx = playContext.index;
-  if (idx < 0 || idx >= list.length) idx = 0;
-  if (playMode.value === "single") {
-    if (audioRef.value) { audioRef.value.currentTime = 0; await audioRef.value.play().catch(() => undefined); }
-    return;
-  }
-  if (playMode.value === "shuffle" && list.length > 1) {
-    let n = idx;
-    while (n === idx) n = Math.floor(Math.random() * list.length);
-    idx = n;
-  } else if (playMode.value === "list") {
-    idx = (idx + (direction === "prev" ? -1 : 1) + list.length) % list.length;
-  }
-  await playFromList(playContext.type, idx, playContext.playlistId || undefined);
-}
-
-async function togglePlayPause() {
-  if (!audioRef.value || !audioRef.value.src) return;
-  if (isPlaying.value) audioRef.value.pause();
-  else await audioRef.value.play().catch(() => undefined);
-}
-
-function toggleFavoriteCurrent() {
-  const tr = currentTrack.value;
-  if (!tr) return;
-  const i = favorites.value.findIndex((x) => x.uid === tr.uid);
-  if (i >= 0) { favorites.value.splice(i, 1); showToast(t("toastRemovedFavorite")); }
-  else { favorites.value.push(tr); showToast(t("toastAddedFavorite")); }
-  persistCollections();
-}
-
-function handleDownloadCurrent() {
-  const tr = currentTrack.value;
-  if (!tr?.audioUrl) { showToast(t("toastDownloadNotReady")); return; }
-  window.open(tr.audioUrl, "_blank");
-}
-
-function addCurrentToPlaylist() {
-  const plId = selectedPlaylistId.value;
-  if (!plId) { showToast(t("toastNeedPlaylistSelected")); return; }
-  const tr = currentTrack.value;
-  if (!tr) { showToast(t("toastNoCurrentTrack")); return; }
-  const pl = playlists.value.find((p) => p.id === plId);
-  if (!pl) { showToast(t("toastNeedPlaylistSelected")); return; }
-  if (pl.tracks.some((x) => x.uid === tr.uid)) { showToast(t("toastAlreadyInList")); return; }
-  pl.tracks.push(tr);
-  persistCollections();
-  showToast(t("toastAddedToPlaylist"));
-}
-
-function createPlaylist() {
-  const name = playlistNameInput.value.trim() || "Untitled Playlist";
-  const id = `pl-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  playlists.value.push({ id, name, tracks: [] });
-  selectedPlaylistId.value = id;
-  playlistNameInput.value = "";
-  playlistModalVisible.value = false;
-  persistCollections();
-  showToast(t("toastPlaylistCreated"));
-}
-
-function canAutoLoadMore() { return !searchInProgress.value && !noMoreResults.value; }
-async function requestMoreResults() {
-  if (!enabledSourceList.value.length) return;
-  for (const s of enabledSourceList.value) {
-    if (s === "netease") perSourcePage.netease += 1;
-    else perSourceCurrentLimit[s] += perSourceLimit.value;
-  }
-  await searchAllSources(false);
-}
-async function submitSearch() { noMoreResults.value = false; await searchAllSources(true); }
-
-function switchTab(tab: PlayContextType) {
-  activeTab.value = tab;
-  if (tab === "playlist" && !selectedPlaylistId.value && playlists.value.length) selectedPlaylistId.value = playlists.value[0].id;
-  if (tab === "results") { playContext.type = "results"; playContext.playlistId = null; }
-  else if (tab === "favorites") { playContext.type = "favorites"; playContext.playlistId = null; }
-  else { playContext.type = "playlist"; playContext.playlistId = selectedPlaylistId.value || null; }
-}
-
-function selectPlayMode(mode: PlayMode) {
-  playMode.value = mode;
-  persistPreferences();
-  if (mode === "list") showToast(t("toastPlaymodeList"));
-  else if (mode === "single") showToast(t("toastPlaymodeSingle"));
-  else showToast(t("toastPlaymodeShuffle"));
-}
-
-function onProgressClick(e: MouseEvent) {
+function onVolumeInput() {
   if (!audioRef.value) return;
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  const ratio = (e.clientX - rect.left) / rect.width;
-  const dur = audioRef.value.duration || 0;
-  audioRef.value.currentTime = Math.max(0, Math.min(dur, dur * ratio));
+  audioRef.value.volume = volume.value;
+  persistPreferences();
 }
+
+function onCreatePlaylist() {
+  createPlaylist();
+  playlistModalVisible.value = false;
+}
+
+function onTrackFavoriteClick(track: Track) {
+  toggleFavoriteTrack(track);
+}
+
+function onToggleFavoriteCurrent() {
+  toggleFavoriteCurrent(currentTrack.value);
+}
+
+async function requestMoreResults() {
+  await requestMoreResultsInternal();
+}
+
+async function submitSearch() {
+  await submitSearchInternal();
+  if (!currentTrack.value && interleavedResults.value.length) {
+    await playFromList("results", 0);
+  }
+}
+
+const { handleDownloadCurrent, switchTab, selectPlayMode } = usePlaybackUi({
+  t,
+  showToast,
+  activeTab,
+  selectedPlaylistId,
+  playlists,
+  playContext,
+  playMode,
+  persistPreferences,
+  currentTrack,
+});
 
 async function onMiniScroll() {
-  const el = miniListRef.value;
-  if (!el || !canAutoLoadMore()) return;
-  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 10) await requestMoreResults();
+  const element = miniListRef.value;
+  if (!element || !canAutoLoadMore() || !enabledSourceList.value.length) return;
+  if (element.scrollTop + element.clientHeight >= element.scrollHeight - 10) {
+    await requestMoreResults();
+  }
 }
+
 async function onPlaylistMainScroll() {
-  const el = playlistMainRef.value;
-  if (!el || activeTab.value !== "results" || !canAutoLoadMore()) return;
-  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 10) await requestMoreResults();
+  const element = playlistMainRef.value;
+  if (!element || activeTab.value !== "results" || !canAutoLoadMore() || !enabledSourceList.value.length) return;
+  if (element.scrollTop + element.clientHeight >= element.scrollHeight - 10) {
+    await requestMoreResults();
+  }
 }
 
-async function onAudioTimeUpdate() {
-  if (!audioRef.value) return;
-  const cur = audioRef.value.currentTime || 0;
-  const dur = audioRef.value.duration || 0;
-  currentTimeText.value = formatTime(cur);
-  totalTimeText.value = formatTime(dur);
-  progressRatio.value = dur > 0 ? cur / dur : 0;
-  const intensity = Math.abs(Math.sin(cur * 2.3));
-  audioLevel = 0.3 + 0.7 * intensity * (audioRef.value.volume || 1);
-  await updateLyricHighlight(cur);
-}
-function onAudioPlay() { isPlaying.value = true; playerStatus.value = t("playerStatusPlaying"); }
-function onAudioPause() { isPlaying.value = false; playerStatus.value = t("playerStatusPaused"); audioLevel = 0; }
-async function onAudioEnded() { audioLevel = 0; await playNext("next"); }
-
-async function onGlobalKeydown(e: KeyboardEvent) {
-  const target = document.activeElement as HTMLElement | null;
-  const tag = target?.tagName?.toLowerCase() || "";
-  const typing = tag === "input" || tag === "textarea" || target?.isContentEditable;
-  const modalOpen = playlistModalVisible.value || shortcutModalVisible.value;
-  if (e.key === "Escape") { playlistModalVisible.value = false; shortcutModalVisible.value = false; return; }
-  if (modalOpen) return;
-
-  if (e.code === "Space" && !typing) { e.preventDefault(); await togglePlayPause(); }
-  if (e.key === "ArrowRight" && !typing && audioRef.value) audioRef.value.currentTime += 5;
-  if (e.key === "ArrowLeft" && !typing && audioRef.value) audioRef.value.currentTime = Math.max(0, audioRef.value.currentTime - 5);
-  if (e.key === "ArrowUp" && !typing && audioRef.value) { audioRef.value.volume = Math.min(1, (audioRef.value.volume || 0) + 0.05); volume.value = audioRef.value.volume; persistPreferences(); }
-  if (e.key === "ArrowDown" && !typing && audioRef.value) { audioRef.value.volume = Math.max(0, (audioRef.value.volume || 0) - 0.05); volume.value = audioRef.value.volume; persistPreferences(); }
-  if ((e.key === "n" || e.key === "N") && !typing) await playNext("next");
-  if ((e.key === "p" || e.key === "P") && !typing) await playNext("prev");
-  if ((e.key === "f" || e.key === "F") && !typing) toggleFavoriteCurrent();
-  if ((e.key === "l" || e.key === "L") && !typing) lyricsAlt.value = !lyricsAlt.value;
-  if ((e.key === "m" || e.key === "M") && !typing && audioRef.value) { muted.value = !muted.value; audioRef.value.muted = muted.value; persistPreferences(); }
-  if (e.key === "/" && !typing) { e.preventDefault(); searchInputRef.value?.focus(); searchInputRef.value?.select(); }
-}
-
-function setupParticles() {
-  const canvas = canvasRef.value;
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const resize = () => {
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  resize();
-  window.addEventListener("resize", resize);
-  const points: Array<{ x: number; y: number; vx: number; vy: number; r: number; hue: number; a: number }> = [];
-  for (let i = 0; i < 80; i += 1) points.push({ x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, r: 1 + Math.random() * 2, hue: 200 + Math.random() * 120, a: 0.16 + Math.random() * 0.2 });
-  const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-  const mouseHandler = (e: MouseEvent) => { mouse.x = e.clientX; mouse.y = e.clientY; };
-  window.addEventListener("mousemove", mouseHandler);
-  const tick = () => {
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    const pulse = 1 + audioLevel * 1.6;
-    for (const p of points) {
-      p.x += p.vx; p.y += p.vy;
-      if (p.x < -30) p.x = window.innerWidth + 30;
-      if (p.x > window.innerWidth + 30) p.x = -30;
-      if (p.y < -30) p.y = window.innerHeight + 30;
-      if (p.y > window.innerHeight + 30) p.y = -30;
-      const dx = p.x - mouse.x; const dy = p.y - mouse.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const push = Math.max(0, 140 - dist) / 140;
-      p.x += dx * 0.011 * push; p.y += dy * 0.011 * push;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * pulse, 0, Math.PI * 2);
-      const light = Math.min(82, 58 + audioLevel * 35);
-      ctx.fillStyle = `hsla(${p.hue},72%,${light}%,${p.a})`; ctx.fill();
-    }
-    particlesRaf = requestAnimationFrame(tick);
-  };
-  tick();
-  onBeforeUnmount(() => { window.removeEventListener("resize", resize); window.removeEventListener("mousemove", mouseHandler); cancelAnimationFrame(particlesRaf); });
-}
-
-function setupRipple() {
-  const handler = (e: PointerEvent) => {
-    const target = (e.target as HTMLElement | null)?.closest(".ripple-target, .btn, .track-item, .search-mini-item") as HTMLElement | null;
-    if (!target) return;
-    const rect = target.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const max = Math.max(rect.width, rect.height);
-    const outer = document.createElement("span");
-    outer.className = "ripple-circle";
-    outer.style.left = `${x}px`; outer.style.top = `${y}px`; outer.style.width = `${max * 2}px`; outer.style.height = `${max * 2}px`;
-    const inner = document.createElement("span");
-    inner.className = "ripple-circle-inner";
-    inner.style.left = `${x}px`; inner.style.top = `${y}px`; inner.style.width = `${max * 1.4}px`; inner.style.height = `${max * 1.4}px`;
-    target.appendChild(outer); target.appendChild(inner);
-    setTimeout(() => outer.remove(), 800); setTimeout(() => inner.remove(), 800);
-  };
-  document.addEventListener("pointerdown", handler);
-  onBeforeUnmount(() => document.removeEventListener("pointerdown", handler));
-}
-
-function normalizeTrack(raw: any): Track {
-  return {
-    uid: String(raw.uid || ""),
-    source: (raw.source || "migu") as Source,
-    displayIndex: Number(raw.displayIndex || 0),
-    keyword: String(raw.keyword || ""),
-    title: String(raw.title || ""),
-    artist: String(raw.artist || ""),
-    album: String(raw.album || ""),
-    cover: raw.cover ? String(raw.cover) : null,
-    audioUrl: raw.audioUrl ? String(raw.audioUrl) : null,
-    lrc: raw.lrc ? String(raw.lrc) : null,
-    lrcUrl: raw.lrcUrl ? String(raw.lrcUrl) : null,
-    detailsLoaded: !!raw.detailsLoaded,
-    quality: raw.quality ? String(raw.quality) : null,
-    qualityLabel: raw.qualityLabel ? String(raw.qualityLabel) : null,
-    songid: raw.songid ? String(raw.songid) : undefined,
-    qqId: raw.qqId ? String(raw.qqId) : undefined,
-    songMid: raw.songMid ? String(raw.songMid) : undefined,
-    qqSearchKey: raw.qqSearchKey ? String(raw.qqSearchKey) : undefined,
-    qqQualityText: raw.qqQualityText ? String(raw.qqQualityText) : null,
-    requestNum: raw.requestNum ? Number(raw.requestNum) : undefined,
-    pageUrl: raw.pageUrl ? String(raw.pageUrl) : null,
-  };
-}
+const { register: registerShortcuts, unregister: unregisterShortcuts } = useKeyboardShortcuts({
+  playlistModalVisible,
+  shortcutModalVisible,
+  audioRef,
+  volume,
+  muted,
+  searchInputRef,
+  persistPreferences,
+  togglePlayPause,
+  playNext,
+  toggleFavoriteCurrent: onToggleFavoriteCurrent,
+  toggleLyricsAlt,
+});
 
 onMounted(() => {
-  const savedLang = localStorage.getItem(LS.lang) as Lang | null;
-  if (savedLang === "zh" || savedLang === "en") language.value = savedLang;
-  const savedPlayMode = localStorage.getItem(LS.playMode) as PlayMode | null;
-  if (savedPlayMode === "list" || savedPlayMode === "single" || savedPlayMode === "shuffle") playMode.value = savedPlayMode;
-  const savedVol = Number(localStorage.getItem(LS.volume));
-  if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) volume.value = savedVol;
-  const savedMuted = localStorage.getItem(LS.muted);
-  if (savedMuted === "true" || savedMuted === "false") muted.value = savedMuted === "true";
-  favorites.value = loadJson<any[]>(LS.favorites, []).map(normalizeTrack).filter((x) => !!x.uid);
-  playlists.value = loadJson<any[]>(LS.playlists, [])
-    .map((p: any) => ({ id: String(p.id || ""), name: String(p.name || ""), tracks: Array.isArray(p.tracks) ? p.tracks.map(normalizeTrack).filter((x: Track) => !!x.uid) : [] }))
-    .filter((p: Playlist) => !!p.id);
-  if (playlists.value.length) selectedPlaylistId.value = playlists.value[0].id;
+  loadPreferences();
+  loadCollections();
 
   document.title = t("appTitle");
-  searchStatus.value = t("searchStatusIdle");
-  playerStatus.value = t("playerStatusIdle");
-  if (audioRef.value) { audioRef.value.volume = volume.value; audioRef.value.muted = muted.value; }
-  document.addEventListener("keydown", onGlobalKeydown);
+  setIdleStatus();
+  setPlayerIdleStatus();
+  syncAudioPreferences(volume.value, muted.value);
+
+  registerShortcuts();
   setupParticles();
   setupRipple();
 });
 
 onBeforeUnmount(() => {
-  document.removeEventListener("keydown", onGlobalKeydown);
-  if (toastTimer) clearTimeout(toastTimer);
+  unregisterShortcuts();
+  clearToastTimer();
 });
 </script>
 
@@ -863,8 +231,8 @@ onBeforeUnmount(() => {
         </div>
       <div class="header-controls">
         <div class="lang-toggle ripple-target">
-          <button class="lang-btn" :class="{ active: language === 'zh' }" @click="language='zh'; persistPreferences()">ZH</button>
-          <button class="lang-btn" :class="{ active: language === 'en' }" @click="language='en'; persistPreferences()">EN</button>
+          <button class="lang-btn" :class="{ active: language === 'zh' }" @click="onLanguageChange('zh')">ZH</button>
+          <button class="lang-btn" :class="{ active: language === 'en' }" @click="onLanguageChange('en')">EN</button>
         </div>
         <div class="shortcut-hint">{{ t("shortcutHint") }}</div>
         <button class="shortcut-toggle-btn ripple-target" @click="shortcutModalVisible = true">KB</button>
@@ -916,11 +284,11 @@ onBeforeUnmount(() => {
                 <div class="track-title">{{ currentTrackTitle }}</div><div class="track-artist">{{ currentTrackArtist }}</div>
                 <div class="track-tags"><span v-if="currentTrack" class="source-pill"><span class="source-dot" :class="currentTrack.source"></span><span>{{ trackSourceLabel }}</span></span><span v-if="currentTrackQuality" class="lossless-pill">{{ currentTrackQuality }}</span></div>
               </div>
-              <div class="player-actions"><div class="player-btn-row"><button class="btn btn-secondary btn-icon icon-btn ripple-target" :class="{ 'btn-fav-active': favActive }" @click="toggleFavoriteCurrent" title="Favorite"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.9 14a4.9 4.9 0 0 1 7-6.8L12 7.3l.1-.1a4.9 4.9 0 0 1 7 6.8z" /></svg></button><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="handleDownloadCurrent" title="Download"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9.2l2.8-2.8 1.4 1.4-5.2 5.2-5.2-5.2 1.4-1.4 2.8 2.8zM5 18h14v2H5z" /></svg></button></div><div class="status-pill">{{ playerStatus }}</div></div>
+              <div class="player-actions"><div class="player-btn-row"><button class="btn btn-secondary btn-icon icon-btn ripple-target" :class="{ 'btn-fav-active': favActive }" @click="onToggleFavoriteCurrent" title="Favorite"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.9 14a4.9 4.9 0 0 1 7-6.8L12 7.3l.1-.1a4.9 4.9 0 0 1 7 6.8z" /></svg></button><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="handleDownloadCurrent" title="Download"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9.2l2.8-2.8 1.4 1.4-5.2 5.2-5.2-5.2 1.4-1.4 2.8 2.8zM5 18h14v2H5z" /></svg></button></div><div class="status-pill">{{ playerStatus }}</div></div>
             </div>
             <div class="player-controls">
               <div class="progress-row"><span class="progress-time">{{ currentTimeText }}</span><div class="progress-bar-wrapper ripple-target" @click="onProgressClick"><div class="progress-bar" :style="{ transform: `scaleX(${progressRatio})` }"></div><div class="progress-handle" :style="{ left: `${progressRatio * 100}%` }"></div></div><span class="progress-time">{{ totalTimeText }}</span></div>
-              <div class="control-row"><div class="control-main"><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="playNext('prev')" title="Previous"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h2v12H8zM17.5 18 10 12l7.5-6z" /></svg></button><button class="btn play-btn icon-btn ripple-target" @click="togglePlayPause" :title="isPlaying ? 'Pause' : 'Play'"><svg v-if="isPlaying" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg><svg v-else class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></button><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="playNext('next')" title="Next"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6h2v12h-2zM6.5 18 14 12 6.5 6z" /></svg></button></div><div class="control-secondary"><span>Vol</span><input v-model.number="volume" class="volume-slider" type="range" min="0" max="1" step="0.01" @input="if (audioRef) { audioRef.volume = volume; persistPreferences(); }" /></div></div>
+              <div class="control-row"><div class="control-main"><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="playNext('prev')" title="Previous"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h2v12H8zM17.5 18 10 12l7.5-6z" /></svg></button><button class="btn play-btn icon-btn ripple-target" @click="togglePlayPause" :title="isPlaying ? 'Pause' : 'Play'"><svg v-if="isPlaying" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg><svg v-else class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></button><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="playNext('next')" title="Next"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6h2v12h-2zM6.5 18 14 12 6.5 6z" /></svg></button></div><div class="control-secondary"><span>Vol</span><input v-model.number="volume" class="volume-slider" type="range" min="0" max="1" step="0.01" @input="onVolumeInput" /></div></div>
             </div>
           </div>
         </div>
@@ -934,7 +302,7 @@ onBeforeUnmount(() => {
           <div class="playlist-bar">
             <span class="playlist-info">{{ playlistInfoText }}</span>
             <div class="playlist-right-controls">
-              <div v-if="activeTab === 'playlist'" class="playlist-select-row"><select v-model="selectedPlaylistId"><option v-if="!playlists.length" value="">No playlist</option><option v-for="pl in playlists" :key="pl.id" :value="pl.id">{{ pl.name }}</option></select><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="addCurrentToPlaylist" title="Add current"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v14h-2zM5 11h14v2H5z" /></svg></button><button class="btn btn-ghost ripple-target" @click="playlistModalVisible = true">{{ t("newPlaylist") }}</button></div>
+              <div v-if="activeTab === 'playlist'" class="playlist-select-row"><select v-model="selectedPlaylistId"><option v-if="!playlists.length" value="">No playlist</option><option v-for="pl in playlists" :key="pl.id" :value="pl.id">{{ pl.name }}</option></select><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="addCurrentToPlaylist(currentTrack)" title="Add current"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v14h-2zM5 11h14v2H5z" /></svg></button><button class="btn btn-ghost ripple-target" @click="playlistModalVisible = true">{{ t("newPlaylist") }}</button></div>
               <div class="playmode-row"><button class="playmode-btn ripple-target" :class="{ active: playMode === 'list' }" @click="selectPlayMode('list')" title="List">LIST</button><button class="playmode-btn ripple-target" :class="{ active: playMode === 'single' }" @click="selectPlayMode('single')" title="Single">ONE</button><button class="playmode-btn ripple-target" :class="{ active: playMode === 'shuffle' }" @click="selectPlayMode('shuffle')" title="Shuffle">RAND</button></div>
             </div>
           </div>
@@ -942,7 +310,7 @@ onBeforeUnmount(() => {
             <div class="track-item ripple-target" v-for="(track, idx) in activeList" :key="track.uid" :class="{ playing: currentTrack?.uid === track.uid }">
               <div class="track-index">{{ idx + 1 }}</div>
               <div class="track-meta" @click="playFromList(activeTab, idx, selectedPlaylistId || undefined)"><div class="track-meta-title">{{ track.title || 'Unknown' }}</div><div class="track-meta-sub"><span>{{ track.artist }}</span><span><span class="source-dot" :class="track.source"></span> {{ sourceLabel(track.source) }}</span></div></div>
-              <div class="track-actions"><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="playFromList(activeTab, idx, selectedPlaylistId || undefined)" title="Play"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></button><button class="btn btn-secondary btn-icon icon-btn ripple-target" :class="{ 'btn-fav-active': favorites.some((x) => x.uid === track.uid) }" @click="(() => { const i = favorites.findIndex((x) => x.uid === track.uid); if (i >= 0) { favorites.splice(i, 1); showToast(t('toastRemovedFavorite')); } else { favorites.push(track); showToast(t('toastAddedFavorite')); } persistCollections(); })()" title="Favorite"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.9 14a4.9 4.9 0 0 1 7-6.8L12 7.3l.1-.1a4.9 4.9 0 0 1 7 6.8z" /></svg></button></div>
+              <div class="track-actions"><button class="btn btn-secondary btn-icon icon-btn ripple-target" @click="playFromList(activeTab, idx, selectedPlaylistId || undefined)" title="Play"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></button><button class="btn btn-secondary btn-icon icon-btn ripple-target" :class="{ 'btn-fav-active': isFavorite(track) }" @click="onTrackFavoriteClick(track)" title="Favorite"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.9 14a4.9 4.9 0 0 1 7-6.8L12 7.3l.1-.1a4.9 4.9 0 0 1 7 6.8z" /></svg></button></div>
             </div>
           </div>
         </div>
@@ -954,8 +322,8 @@ onBeforeUnmount(() => {
     <div class="modal ripple-target">
       <div class="modal-header"><div class="modal-title-wrap">{{ t("modalNewPlaylistTitle") }}</div><button class="modal-close-btn" @click="playlistModalVisible = false">x</button></div>
       <p class="modal-desc">{{ t("modalNewPlaylistDesc") }}</p>
-      <input v-model="playlistNameInput" placeholder="playlist name" @keydown.enter="createPlaylist" />
-      <div class="modal-actions"><button class="btn btn-ghost ripple-target" @click="playlistModalVisible = false">{{ t("modalCancel") }}</button><button class="btn btn-secondary ripple-target" @click="createPlaylist">{{ t("modalConfirm") }}</button></div>
+      <input v-model="playlistNameInput" placeholder="playlist name" @keydown.enter="onCreatePlaylist" />
+      <div class="modal-actions"><button class="btn btn-ghost ripple-target" @click="playlistModalVisible = false">{{ t("modalCancel") }}</button><button class="btn btn-secondary ripple-target" @click="onCreatePlaylist">{{ t("modalConfirm") }}</button></div>
     </div>
   </div>
 
@@ -1014,3 +382,8 @@ header { display:flex; align-items:center; justify-content:space-between; paddin
 @media (max-width:1180px) { .layout { grid-template-columns:1fr 1fr; grid-template-areas:\"search player\" \"playlist playlist\"; } .search-panel { grid-area:search; } .player-panel { grid-area:player; } .playlist-panel { grid-area:playlist; } }
 @media (max-width:920px) { .app { min-height:calc(100vh - 32px); height:auto; overflow-y:auto; } .layout { grid-template-columns:1fr; grid-template-areas:\"search\" \"player\" \"playlist\"; } .shortcut-hint { display:none; } .player-top { flex-direction:column; } .cover-wrapper { width:100%; height:190px; } }
 </style>
+
+
+
+
+
