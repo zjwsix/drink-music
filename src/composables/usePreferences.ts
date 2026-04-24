@@ -46,6 +46,8 @@ export function usePreferences() {
   const playMode = ref<PlayMode>("list");
   const muted = ref(false);
   const volume = ref(0.8);
+  const downloadDir = ref("");
+  const cacheDir = ref("");
   const controlSettings = ref<ControlSettings>({ ...DEFAULT_CONTROL_SETTINGS });
 
   function persistPreferences() {
@@ -53,6 +55,8 @@ export function usePreferences() {
     saveJson(LS.volume, volume.value);
     saveJson(LS.muted, muted.value);
     saveJson(LS.lang, language.value);
+    saveJson(LS.downloadDir, downloadDir.value);
+    saveJson(LS.cacheDir, cacheDir.value);
     saveJson(LS.controlSettings, controlSettings.value);
     saveJson(LS.shortcutBindings, controlSettings.value.shortcutBindings);
   }
@@ -71,6 +75,12 @@ export function usePreferences() {
 
     const savedMuted = localStorage.getItem(LS.muted);
     if (savedMuted === "true" || savedMuted === "false") muted.value = savedMuted === "true";
+
+    const savedDownloadDir = loadJson<string>(LS.downloadDir, "");
+    downloadDir.value = typeof savedDownloadDir === "string" ? savedDownloadDir : "";
+
+    const savedCacheDir = loadJson<string>(LS.cacheDir, "");
+    cacheDir.value = typeof savedCacheDir === "string" ? savedCacheDir : "";
 
     const mergedControlSettings = sanitizeControlSettings(loadJson<unknown>(LS.controlSettings, DEFAULT_CONTROL_SETTINGS));
     const legacyShortcutBindings = sanitizeShortcutBindings(loadJson<unknown>(LS.shortcutBindings, DEFAULT_SHORTCUT_BINDINGS));
@@ -99,15 +109,28 @@ export function usePreferences() {
     persistPreferences();
   }
 
+  function setStorageDirectories(next: { downloadDir?: string; cacheDir?: string }) {
+    if (typeof next.downloadDir === "string") {
+      downloadDir.value = next.downloadDir;
+    }
+    if (typeof next.cacheDir === "string") {
+      cacheDir.value = next.cacheDir;
+    }
+    persistPreferences();
+  }
+
   return {
     language,
     playMode,
     muted,
     volume,
+    downloadDir,
+    cacheDir,
     controlSettings,
     persistPreferences,
     loadPreferences,
     setLanguage,
     updateControlSettings,
+    setStorageDirectories,
   };
 }

@@ -25,6 +25,7 @@ interface PlayContext {
 interface UseMusicPlayerOptions {
   t: (key: string) => string;
   showToast: (message: string) => void;
+  cacheDir: Ref<string>;
   perSourceLimit: Ref<number>;
   perSourceCurrentLimit: Record<string, number>;
   playMode: Ref<PlayMode>;
@@ -42,6 +43,7 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
   const {
     t,
     showToast,
+    cacheDir,
     perSourceLimit,
     perSourceCurrentLimit,
     playMode,
@@ -136,19 +138,19 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
 
     if (track.source === "migu") {
       const requestNum = track.requestNum || perSourceCurrentLimit.migu || perSourceLimit.value;
-      await applyMiguDetails(track, requestNum);
+      await applyMiguDetails(track, requestNum, cacheDir.value);
       return;
     }
     if (track.source === "netease") {
-      await applyNeteaseDetails(track);
+      await applyNeteaseDetails(track, cacheDir.value);
       return;
     }
     if (track.source === "kuwo") {
-      await applyKuwoDetails(track);
+      await applyKuwoDetails(track, cacheDir.value);
       return;
     }
 
-    await applyQQDetails(track);
+    await applyQQDetails(track, cacheDir.value);
   }
 
   function resolveList(type: PlayContextType, playlistId?: string) {
@@ -414,6 +416,7 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     currentTrackArtist,
     currentTrackCover,
     currentTrackQuality,
+    ensureTrackDetails,
     playTrack,
     playFromList,
     playNext,

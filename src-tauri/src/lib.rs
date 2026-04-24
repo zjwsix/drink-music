@@ -1,5 +1,10 @@
-﻿mod system_control;
+mod settings_io;
+mod system_control;
 
+use settings_io::{
+    clear_cache, download_track, get_cache_stats, get_storage_defaults, read_cache_text,
+    reveal_path, select_directory, validate_directory, write_cache_text,
+};
 use system_control::{
     quit_app, show_main_window, sync_control_settings, sync_player_snapshot, CloseBehavior,
     SystemControlState,
@@ -11,12 +16,22 @@ pub fn run() {
     tauri::Builder::default()
         .manage(SystemControlState::default())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             sync_control_settings,
             sync_player_snapshot,
             show_main_window,
-            quit_app
+            quit_app,
+            get_storage_defaults,
+            select_directory,
+            validate_directory,
+            download_track,
+            read_cache_text,
+            write_cache_text,
+            get_cache_stats,
+            clear_cache,
+            reveal_path
         ])
         .setup(|app| {
             system_control::setup_system_control(app.handle())?;

@@ -2,6 +2,7 @@
  * 播放界面模块：处理下载、标签页切换与播放模式切换等 UI 行为编排。
  */
 import type { Ref } from "vue";
+import { invoke } from "@tauri-apps/api/core";
 import type { PlayContextType, PlayMode, Playlist, Track } from "../types/music";
 
 interface PlayContext {
@@ -20,6 +21,19 @@ interface UsePlaybackUiOptions {
   playMode: Ref<PlayMode>;
   persistPreferences: () => void;
   currentTrack: Ref<Track | null>;
+  downloadDir: Ref<string>;
+  defaultDownloadDir: Ref<string>;
+  ensureTrackReady: (track: Track) => Promise<void>;
+  onDownloadRecordCreate?: (track: Track) => string;
+  onDownloadRecordUpdate?: (
+    id: string,
+    patch: {
+      status?: "preparing" | "downloading" | "success" | "failed";
+      progress?: number;
+      savedPath?: string | null;
+      errorMessage?: string | null;
+    },
+  ) => void;
 }
 
 export function usePlaybackUi({
@@ -32,14 +46,66 @@ export function usePlaybackUi({
   playMode,
   persistPreferences,
   currentTrack,
+  downloadDir,
+  defaultDownloadDir,
+  ensureTrackReady,
+  onDownloadRecordCreate,
+  onDownloadRecordUpdate,
 }: UsePlaybackUiOptions) {
-  function handleDownloadCurrent() {
-    const track = currentTrack.value;
-    if (!track?.audioUrl) {
+  async function handleDownloadTrack(track: Track | null) {
+    if (!track) {
       showToast(t("toastDownloadNotReady"));
       return;
     }
-    window.open(track.audioUrl, "_blank");
+
+    const recordId = onDownloadRecordCreate?.(track);
+    try {
+      await ensureTrackReady(track);
+      if (!track.audioUrl) {
+        if (recordId) {
+          onDownloadRecordUpdate?.(recordId, {
+            status: "failed",
+            errorMessage: t("toastDownloadNotReady"),
+          });
+        }
+        showToast(t("toastDownloadNotReady"));
+        return;
+      }
+
+      if (recordId) onDownloadRecordUpdate?.(recordId, { status: "downloading" });
+      showToast(t("toastDownloadStarted"));
+      const result = await invoke<{ savedPath: string }>("download_track", {
+        downloadId: recordId || null,
+        url: track.audioUrl,
+        title: track.title,
+        artist: track.artist,
+        downloadDir: downloadDir.value || defaultDownloadDir.value || null,
+      });
+      if (recordId) {
+        onDownloadRecordUpdate?.(recordId, {
+          status: "success",
+          progress: 100,
+          savedPath: result.savedPath,
+          errorMessage: null,
+        });
+      }
+      showToast(`${t("toastDownloadSuccess")}: ${result.savedPath}`);
+    } catch (error) {
+      console.error(error);
+      const message = String((error as Error)?.message || error);
+      if (recordId) {
+        onDownloadRecordUpdate?.(recordId, {
+          status: "failed",
+          progress: 0,
+          errorMessage: message,
+        });
+      }
+      showToast(`${t("toastDownloadFailed")}: ${String((error as Error)?.message || error)}`);
+    }
+  }
+
+  async function handleDownloadCurrent() {
+    await handleDownloadTrack(currentTrack.value);
   }
 
   function switchTab(tab: PlayContextType) {
@@ -78,6 +144,7 @@ export function usePlaybackUi({
 
   return {
     handleDownloadCurrent,
+    handleDownloadTrack,
     switchTab,
     selectPlayMode,
   };

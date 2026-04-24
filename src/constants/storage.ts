@@ -11,4 +11,7 @@ export const LS = {
   playbackSession: "drinkmusic.playbackSession",
   controlSettings: "drinkmusic.controlSettings",
   shortcutBindings: "drinkmusic.shortcutBindings",
+  downloadDir: "drinkmusic.downloadDir",
+  cacheDir: "drinkmusic.cacheDir",
+  downloadHistory: "drinkmusic.downloadHistory",
 } as const;

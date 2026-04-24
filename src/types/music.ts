@@ -55,3 +55,19 @@ export interface PlaybackSession {
   muted: boolean;
   updatedAt: number;
 }
+
+export type DownloadStatus = "preparing" | "downloading" | "success" | "failed";
+
+export interface DownloadRecord {
+  id: string;
+  trackUid: string;
+  title: string;
+  artist: string;
+  source: Source;
+  status: DownloadStatus;
+  progress: number;
+  savedPath: string | null;
+  errorMessage: string | null;
+  createdAt: number;
+  updatedAt: number;
+}

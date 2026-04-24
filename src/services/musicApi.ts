@@ -2,7 +2,26 @@
  * 音源服务模块：封装多平台搜索与详情接口，并统一映射为 Track 结构。
  */
 import type { Track } from "../types/music";
+import { readCacheText, writeCacheText } from "../utils/nativeCache";
 import { inferQualityFromUrl } from "../utils/music";
+
+function lyricCacheKey(track: Track) {
+  return `${track.source}:${track.songid || track.qqId || track.songMid || track.uid}:${track.title}:${track.artist}`;
+}
+
+async function resolveCachedLyric(cacheDir: string, track: Track) {
+  const cached = await readCacheText(cacheDir, "lyrics", lyricCacheKey(track));
+  if (cached) {
+    track.lrc = cached;
+    return true;
+  }
+  return false;
+}
+
+async function persistLyricCache(cacheDir: string, track: Track) {
+  if (!track.lrc) return;
+  await writeCacheText(cacheDir, "lyrics", lyricCacheKey(track), track.lrc);
+}
 
 export async function searchMiguTracks(kw: string, limit: number): Promise<Track[]> {
   const url = `https://api.xcvts.cn/api/music/migu?gm=${encodeURIComponent(kw)}&n=&num=${encodeURIComponent(limit)}&type=json`;
@@ -123,7 +142,7 @@ export async function searchKuwoTracks(kw: string, limit: number): Promise<Track
     .filter(Boolean) as Track[];
 }
 
-export async function applyMiguDetails(track: Track, requestNum: number) {
+export async function applyMiguDetails(track: Track, requestNum: number, cacheDir = "") {
   const url = `https://api.xcvts.cn/api/music/migu?gm=${encodeURIComponent(track.keyword)}&n=${encodeURIComponent(track.displayIndex || 1)}&num=${encodeURIComponent(requestNum)}&type=json`;
   const j = await (await fetch(url)).json();
   if (j.code !== 200) throw new Error("migu detail failed");
@@ -137,15 +156,20 @@ export async function applyMiguDetails(track: Track, requestNum: number) {
   const q = inferQualityFromUrl(track.audioUrl);
   track.quality = q.tag;
   track.qualityLabel = q.label;
+  if (!track.lrc && (await resolveCachedLyric(cacheDir, track))) {
+    track.detailsLoaded = true;
+    return;
+  }
   if (track.lrcUrl && !track.lrc) {
     try {
       track.lrc = await (await fetch(track.lrcUrl)).text();
+      await persistLyricCache(cacheDir, track);
     } catch {}
   }
   track.detailsLoaded = true;
 }
 
-export async function applyNeteaseDetails(track: Track) {
+export async function applyNeteaseDetails(track: Track, cacheDir = "") {
   if (!track.songid) return;
 
   const metingApi = `https://api.qijieya.cn/meting/?type=song&id=${encodeURIComponent(track.songid)}`;
@@ -161,16 +185,21 @@ export async function applyNeteaseDetails(track: Track) {
   track.quality = q.tag;
   track.qualityLabel = q.label;
 
-  try {
-    const lyricApi = `https://api.vkeys.cn/v2/music/netease/lyric?id=${encodeURIComponent(track.songid)}`;
-    const lj = await (await fetch(lyricApi)).json();
-    if (lj && lj.code === 200 && lj.data) track.lrc = lj.data.lrc || track.lrc || null;
-  } catch {}
+  if (!(await resolveCachedLyric(cacheDir, track))) {
+    try {
+      const lyricApi = `https://api.vkeys.cn/v2/music/netease/lyric?id=${encodeURIComponent(track.songid)}`;
+      const lj = await (await fetch(lyricApi)).json();
+      if (lj && lj.code === 200 && lj.data) {
+        track.lrc = lj.data.lrc || track.lrc || null;
+        await persistLyricCache(cacheDir, track);
+      }
+    } catch {}
+  }
 
   track.detailsLoaded = true;
 }
 
-export async function applyQQDetails(track: Track) {
+export async function applyQQDetails(track: Track, cacheDir = "") {
   const msg = (track.qqSearchKey || track.keyword || `${track.title} ${track.artist}`).trim();
   const mid = (track.qqId || track.songMid || track.songid || "").trim();
   if (!mid) return;
@@ -185,14 +214,17 @@ export async function applyQQDetails(track: Track) {
   track.cover = d.album_pic || d.singer_pic || track.cover;
   track.pageUrl = d.song_h5_url || track.pageUrl || null;
   track.audioUrl = d.song_play_url_sq || d.song_play_url_pq || d.song_play_url_hq || d.song_play_url_standard || d.song_play_url_fq || d.song_play_url || track.audioUrl;
-  track.lrc = d.song_lyric || d.lyric || track.lrc;
+  if (!(await resolveCachedLyric(cacheDir, track))) {
+    track.lrc = d.song_lyric || d.lyric || track.lrc;
+    await persistLyricCache(cacheDir, track);
+  }
   const q = inferQualityFromUrl(track.audioUrl);
   track.quality = q.tag;
   track.qualityLabel = q.label;
   track.detailsLoaded = true;
 }
 
-export async function applyKuwoDetails(track: Track) {
+export async function applyKuwoDetails(track: Track, cacheDir = "") {
   if (!track.songid) return;
 
   const api = `https://kw-api.cenguigui.cn/?id=${encodeURIComponent(track.songid)}&type=song&level=zp&format=json`;
@@ -205,7 +237,10 @@ export async function applyKuwoDetails(track: Track) {
   track.album = d.album || track.album;
   track.cover = d.pic || track.cover;
   track.audioUrl = d.url || track.audioUrl;
-  track.lrc = d.lyric || track.lrc || null;
+  if (!(await resolveCachedLyric(cacheDir, track))) {
+    track.lrc = d.lyric || track.lrc || null;
+    await persistLyricCache(cacheDir, track);
+  }
   track.lrcUrl = null;
   const q = inferQualityFromUrl(track.audioUrl);
   track.quality = q.tag;
