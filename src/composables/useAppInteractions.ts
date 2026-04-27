@@ -8,6 +8,7 @@ interface UseAppInteractionsOptions {
   volume: Ref<number>;
   selectedPlaylistId: Ref<string>;
   playlistNameInput: Ref<string>;
+  interleavedResults: Ref<Track[]>;
   createPlaylist: () => void;
   playlistModalVisible: Ref<boolean>;
   persistPreferences: () => void;
@@ -27,6 +28,7 @@ export function useAppInteractions(options: UseAppInteractionsOptions) {
     volume,
     selectedPlaylistId,
     playlistNameInput,
+    interleavedResults,
     createPlaylist,
     playlistModalVisible,
     persistPreferences,
@@ -81,10 +83,13 @@ export function useAppInteractions(options: UseAppInteractionsOptions) {
   }
 
   async function playSearchResult(index: number) {
+    const track = interleavedResults.value[index] ?? null;
+    if (track && currentTrack.value?.uid === track.uid) return;
     await playFromList("results", index);
   }
 
-  async function playPlaylistTrack(tab: PlayContextType, index: number, playlistId: string) {
+  async function playPlaylistTrack(tab: PlayContextType, index: number, playlistId: string, track: Track | null) {
+    if (track && currentTrack.value?.uid === track.uid) return;
     await playFromList(tab, index, tab === "playlist" ? playlistId || undefined : undefined);
   }
 

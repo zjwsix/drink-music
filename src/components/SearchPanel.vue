@@ -11,6 +11,7 @@ const props = defineProps<{
   enabledSources: Record<Source, boolean>;
   interleavedResults: Track[];
   searchStatus: string;
+  isTrackDownloading: (track: Track) => boolean;
   setSearchInputRef: (el: HTMLInputElement | null) => void;
   setMiniListRef: (el: HTMLDivElement | null) => void;
   sourceLabel: (source: Source) => string;
@@ -98,7 +99,13 @@ function onSourceToggle(source: Source, event: Event) {
               <span class="source-dot" :class="track.source"></span>
               <span>{{ sourceLabel(track.source) }}</span>
             </div>
-            <button class="btn btn-secondary btn-icon icon-btn ripple-target" title="Download" @click.stop="$emit('download-track', track)">
+            <button
+              class="btn btn-secondary btn-icon icon-btn ripple-target"
+              :class="{ 'btn-fav-active': isTrackDownloading(track) }"
+              :disabled="isTrackDownloading(track)"
+              :title="isTrackDownloading(track) ? 'Downloading' : 'Download'"
+              @click.stop="$emit('download-track', track)"
+            >
               <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9.2l2.8-2.8 1.4 1.4-5.2 5.2-5.2-5.2 1.4-1.4 2.8 2.8zM5 18h14v2H5z" /></svg>
             </button>
           </div>

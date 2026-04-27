@@ -25,6 +25,7 @@ interface UsePlaybackUiOptions {
   defaultDownloadDir: Ref<string>;
   ensureTrackReady: (track: Track) => Promise<void>;
   onDownloadRecordCreate?: (track: Track) => string;
+  isTrackDownloading?: (track: Track | null) => boolean;
   onDownloadRecordUpdate?: (
     id: string,
     patch: {
@@ -50,11 +51,17 @@ export function usePlaybackUi({
   defaultDownloadDir,
   ensureTrackReady,
   onDownloadRecordCreate,
+  isTrackDownloading,
   onDownloadRecordUpdate,
 }: UsePlaybackUiOptions) {
   async function handleDownloadTrack(track: Track | null) {
     if (!track) {
       showToast(t("toastDownloadNotReady"));
+      return;
+    }
+
+    if (isTrackDownloading?.(track)) {
+      showToast(t("toastDownloadAlreadyInProgress"));
       return;
     }
 

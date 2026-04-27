@@ -62,6 +62,7 @@ const {
   createRecord,
   updateRecord,
   clearCompleted,
+  isTrackDownloading,
 } = useDownloadHistory();
 const {
   language,
@@ -220,6 +221,7 @@ const { handleDownloadCurrent, handleDownloadTrack, switchTab, selectPlayMode } 
   currentTrack,
   downloadDir,
   defaultDownloadDir,
+  isTrackDownloading,
   ensureTrackReady: async (track) => {
     await ensureTrackDetails(track, { force: !track.audioUrl });
   },
@@ -264,6 +266,7 @@ const {
   volume,
   selectedPlaylistId,
   playlistNameInput,
+  interleavedResults,
   createPlaylist,
   playlistModalVisible,
   persistPreferences,
@@ -399,6 +402,7 @@ useAppLifecycle({
         :enabled-sources="enabledSources"
         :interleaved-results="interleavedResults"
         :search-status="searchStatus"
+        :is-track-downloading="isTrackDownloading"
         :set-search-input-ref="setSearchInputRef"
         :set-mini-list-ref="setMiniListRef"
         :source-label="sourceLabel"
@@ -423,6 +427,7 @@ useAppLifecycle({
         :track-source-label="trackSourceLabel"
         :is-playing="isPlaying"
         :fav-active="favActive"
+        :current-track-downloading="isTrackDownloading(currentTrack)"
         :player-status="playerStatus"
         :current-time-text="currentTimeText"
         :total-time-text="totalTimeText"
@@ -466,13 +471,14 @@ useAppLifecycle({
         :set-playlist-main-ref="setPlaylistMainRef"
         :source-label="sourceLabel"
         :is-favorite="isFavorite"
+        :is-track-downloading="isTrackDownloading"
         @switch-tab="switchTab"
         @update:selected-playlist-id="updateSelectedPlaylist"
         @add-current="addCurrentTrackToPlaylist"
         @open-new-playlist="playlistModalVisible = true"
         @select-play-mode="selectPlayMode"
         @playlist-scroll="onPlaylistMainScroll"
-        @play-track="(tab, index) => playPlaylistTrack(tab, index, selectedPlaylistId)"
+        @play-track="(tab, index, track) => playPlaylistTrack(tab, index, selectedPlaylistId, track)"
         @download-track="handleDownloadTrack"
         @toggle-favorite="onTrackFavoriteClick"
       />

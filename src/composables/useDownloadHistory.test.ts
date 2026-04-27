@@ -79,4 +79,19 @@ describe("useDownloadHistory", () => {
       progress: 5,
     });
   });
+
+  it("detects tracks that are already downloading", () => {
+    const history = useDownloadHistory();
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+    const track = createTrack(3);
+    const recordId = history.createRecord(track);
+
+    expect(history.findActiveRecordByTrackUid(track.uid)?.id).toBe(recordId);
+    expect(history.isTrackDownloading(track)).toBe(true);
+
+    history.updateRecord(recordId, { status: "success", progress: 100 });
+
+    expect(history.findActiveRecordByTrackUid(track.uid)).toBeNull();
+    expect(history.isTrackDownloading(track)).toBe(false);
+  });
 });

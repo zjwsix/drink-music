@@ -76,6 +76,15 @@ export function useDownloadHistory() {
 
   const activeDownloads = computed(() => records.value.filter((item) => item.status === "preparing" || item.status === "downloading"));
 
+  function findActiveRecordByTrackUid(trackUid: string | null | undefined) {
+    if (!trackUid) return null;
+    return records.value.find((item) => item.trackUid === trackUid && (item.status === "preparing" || item.status === "downloading")) ?? null;
+  }
+
+  function isTrackDownloading(track: Track | null | undefined) {
+    return !!findActiveRecordByTrackUid(track?.uid);
+  }
+
   return {
     records,
     activeDownloads,
@@ -83,5 +92,7 @@ export function useDownloadHistory() {
     createRecord,
     updateRecord,
     clearCompleted,
+    findActiveRecordByTrackUid,
+    isTrackDownloading,
   };
 }

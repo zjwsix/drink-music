@@ -12,6 +12,7 @@ defineProps<{
   trackSourceLabel: string;
   isPlaying: boolean;
   favActive: boolean;
+  currentTrackDownloading: boolean;
   playerStatus: string;
   currentTimeText: string;
   totalTimeText: string;
@@ -77,7 +78,13 @@ function onVolumeInput(event: Event) {
               <button class="btn btn-secondary btn-icon icon-btn ripple-target" :class="{ 'btn-fav-active': favActive }" title="Favorite" @click="$emit('toggle-favorite')">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.9 14a4.9 4.9 0 0 1 7-6.8L12 7.3l.1-.1a4.9 4.9 0 0 1 7 6.8z" /></svg>
               </button>
-              <button class="btn btn-secondary btn-icon icon-btn ripple-target" title="Download" @click="$emit('download-current')">
+              <button
+                class="btn btn-secondary btn-icon icon-btn ripple-target"
+                :class="{ 'btn-fav-active': currentTrackDownloading }"
+                :disabled="currentTrackDownloading"
+                :title="currentTrackDownloading ? 'Downloading' : 'Download'"
+                @click="$emit('download-current')"
+              >
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9.2l2.8-2.8 1.4 1.4-5.2 5.2-5.2-5.2 1.4-1.4 2.8 2.8zM5 18h14v2H5z" /></svg>
               </button>
             </div>

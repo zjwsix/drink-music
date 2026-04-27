@@ -17,6 +17,7 @@ defineProps<{
   setPlaylistMainRef: (el: HTMLDivElement | null) => void;
   sourceLabel: (source: Source) => string;
   isFavorite: (track: Track) => boolean;
+  isTrackDownloading: (track: Track) => boolean;
 }>();
 
 const emit = defineEmits<{
@@ -26,7 +27,7 @@ const emit = defineEmits<{
   (event: "open-new-playlist"): void;
   (event: "select-play-mode", mode: PlayMode): void;
   (event: "playlist-scroll"): void;
-  (event: "play-track", tab: PlayContextType, index: number): void;
+  (event: "play-track", tab: PlayContextType, index: number, track: Track): void;
   (event: "download-track", track: Track): void;
   (event: "toggle-favorite", track: Track): void;
 }>();
@@ -70,7 +71,7 @@ function onPlaylistChange(event: Event) {
       <div class="playlist-list">
         <div v-for="(track, index) in activeList" :key="track.uid" class="track-item ripple-target" :class="{ playing: currentTrackUid === track.uid }">
           <div class="track-index">{{ index + 1 }}</div>
-          <div class="track-meta" @click="$emit('play-track', activeTab, index)">
+          <div class="track-meta" @click="$emit('play-track', activeTab, index, track)">
             <div class="track-meta-title">{{ track.title || "Unknown" }}</div>
             <div class="track-meta-sub">
               <span>{{ track.artist }}</span>
@@ -78,10 +79,16 @@ function onPlaylistChange(event: Event) {
             </div>
           </div>
           <div class="track-actions">
-            <button class="btn btn-secondary btn-icon icon-btn ripple-target" title="Play" @click="$emit('play-track', activeTab, index)">
+            <button class="btn btn-secondary btn-icon icon-btn ripple-target" title="Play" @click="$emit('play-track', activeTab, index, track)">
               <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
             </button>
-            <button class="btn btn-secondary btn-icon icon-btn ripple-target" title="Download" @click="$emit('download-track', track)">
+            <button
+              class="btn btn-secondary btn-icon icon-btn ripple-target"
+              :class="{ 'btn-fav-active': isTrackDownloading(track) }"
+              :disabled="isTrackDownloading(track)"
+              :title="isTrackDownloading(track) ? 'Downloading' : 'Download'"
+              @click="$emit('download-track', track)"
+            >
               <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9.2l2.8-2.8 1.4 1.4-5.2 5.2-5.2-5.2 1.4-1.4 2.8 2.8zM5 18h14v2H5z" /></svg>
             </button>
             <button class="btn btn-secondary btn-icon icon-btn ripple-target" :class="{ 'btn-fav-active': isFavorite(track) }" title="Favorite" @click="$emit('toggle-favorite', track)">
