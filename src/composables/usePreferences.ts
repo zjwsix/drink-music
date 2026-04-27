@@ -48,6 +48,7 @@ export function usePreferences() {
   const volume = ref(0.8);
   const downloadDir = ref("");
   const cacheDir = ref("");
+  const cacheLimitMB = ref(512);
   const controlSettings = ref<ControlSettings>({ ...DEFAULT_CONTROL_SETTINGS });
 
   function persistPreferences() {
@@ -57,6 +58,7 @@ export function usePreferences() {
     saveJson(LS.lang, language.value);
     saveJson(LS.downloadDir, downloadDir.value);
     saveJson(LS.cacheDir, cacheDir.value);
+    saveJson(LS.cacheLimitMB, cacheLimitMB.value);
     saveJson(LS.controlSettings, controlSettings.value);
     saveJson(LS.shortcutBindings, controlSettings.value.shortcutBindings);
   }
@@ -81,6 +83,11 @@ export function usePreferences() {
 
     const savedCacheDir = loadJson<string>(LS.cacheDir, "");
     cacheDir.value = typeof savedCacheDir === "string" ? savedCacheDir : "";
+
+    const savedCacheLimitMB = Number(loadJson<number>(LS.cacheLimitMB, 512));
+    if (Number.isFinite(savedCacheLimitMB) && savedCacheLimitMB >= 0) {
+      cacheLimitMB.value = savedCacheLimitMB;
+    }
 
     const mergedControlSettings = sanitizeControlSettings(loadJson<unknown>(LS.controlSettings, DEFAULT_CONTROL_SETTINGS));
     const legacyShortcutBindings = sanitizeShortcutBindings(loadJson<unknown>(LS.shortcutBindings, DEFAULT_SHORTCUT_BINDINGS));
@@ -119,6 +126,12 @@ export function usePreferences() {
     persistPreferences();
   }
 
+  function setCacheLimit(limitMB: number) {
+    if (!Number.isFinite(limitMB) || limitMB < 0) return;
+    cacheLimitMB.value = Math.floor(limitMB);
+    persistPreferences();
+  }
+
   return {
     language,
     playMode,
@@ -126,11 +139,13 @@ export function usePreferences() {
     volume,
     downloadDir,
     cacheDir,
+    cacheLimitMB,
     controlSettings,
     persistPreferences,
     loadPreferences,
     setLanguage,
     updateControlSettings,
     setStorageDirectories,
+    setCacheLimit,
   };
 }

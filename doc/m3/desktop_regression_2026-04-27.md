@@ -18,7 +18,7 @@ Passed:
 
 2. Frontend unit tests
    Command: `npm test`
-   Result: `5` files, `18` tests passed
+   Result: `8` files, `26` tests passed
 
 3. Rust compile check
    Command: `cargo check`
@@ -64,6 +64,16 @@ Not interactively executed in this CLI environment:
 
 Reason:
 The current execution environment is suitable for compile/build/package verification, but not reliable for full manual GUI interaction validation.
+
+## Manual Desktop Verification
+
+Verified in a real desktop session by manual execution:
+
+1. application launches and renders correctly in `pnpm tauri dev`
+2. playback remains functional after the `App.vue` decomposition
+3. cache-related playback changes run normally in the desktop app
+
+This closes the previously missing runtime validation for the main desktop playback path.
 
 ## Conclusion
 

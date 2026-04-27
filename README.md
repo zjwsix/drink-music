@@ -2,7 +2,7 @@
 
 `drink-music` is a desktop music search and playback app built with `Tauri 2 + Vue 3 + TypeScript`.
 
-The current codebase is the M3 refactor line of the earlier `musicsquare` project. The frontend is now componentized around Vue composables and Tauri desktop bridges, with support for search, playback, favorites, playlists, settings, download history, media controls, and session restore.
+The current codebase is the M3 refactor line of the earlier `musicsquare` project. The frontend is now componentized around Vue composables and Tauri desktop bridges, with support for search, playback, audio caching, favorites, playlists, settings, download history, media controls, and session restore.
 
 ## Stack
 
@@ -15,6 +15,7 @@ The current codebase is the M3 refactor line of the earlier `musicsquare` projec
 - Search across Migu, Netease, QQ Music, and Kuwo
 - Interleaved multi-source result list
 - Track playback with progress, lyrics, and mode switching
+- Audio cache with configurable capacity and next-track prewarm
 - Favorites and custom playlists with local persistence
 - Download history and open-folder integration
 - Desktop settings for language, storage paths, cache, tray behavior, and shortcuts
@@ -87,8 +88,9 @@ pnpm tauri icon .\app-icon.png
 ## Current Engineering Status
 
 - `App.vue` has been decomposed into focused UI components and page-level composables.
-- Core stateful logic is covered by Vitest unit tests for search, library, download history, and utility functions.
-- Frontend production build and test suite are expected to pass before further feature work.
+- Core stateful logic is covered by Vitest unit tests for search, library, download history, playback cache, preferences, and utility functions.
+- Frontend production build, Rust compile checks, and cache-related regression tests are passing.
+- Desktop runtime verification has been completed for the current M3 feature set.
 
 ## Related Docs
 
@@ -96,6 +98,14 @@ pnpm tauri icon .\app-icon.png
 - [M3 Refactor Tasklist](./doc/m3/refactor_tasklist.md)
 - [M3 Refactor Blueprint](./doc/m3/refactor_blueprint.md)
 - [Desktop Regression 2026-04-27](./doc/m3/desktop_regression_2026-04-27.md)
+- [Audio Cache Regression 2026-04-27](./doc/m3/audio_cache_regression_2026-04-27.md)
+- [M3 Completion 2026-04-27](./doc/m3/m3_completion_2026-04-27.md)
+- [M3 Release Notes 2026-04-27](./doc/m3/m3_release_notes_2026-04-27.md)
+
+## Acknowledgements
+
+- [CharlesPikachu/musicdl](https://github.com/CharlesPikachu/musicdl)
+- [CharlesPikachu/musicsquare](https://github.com/CharlesPikachu/musicsquare)
 
 ## License
 

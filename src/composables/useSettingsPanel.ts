@@ -6,14 +6,16 @@ interface UseSettingsPanelOptions {
   language: Ref<Lang>;
   downloadDir: Ref<string>;
   cacheDir: Ref<string>;
+  cacheLimitMB: Ref<number>;
   setLanguage: (lang: Lang) => void;
   setStorageDirectories: (next: { downloadDir?: string; cacheDir?: string }) => void;
+  setCacheLimit: (limitMB: number) => void;
   showToast: (message: string) => void;
   t: (key: string) => string;
 }
 
 export function useSettingsPanel(options: UseSettingsPanelOptions) {
-  const { language, downloadDir, cacheDir, setLanguage, setStorageDirectories, showToast, t } = options;
+  const { language, downloadDir, cacheDir, cacheLimitMB, setLanguage, setStorageDirectories, setCacheLimit, showToast, t } = options;
 
   const settingsVisible = ref(false);
   const defaultDownloadDir = ref("");
@@ -22,6 +24,7 @@ export function useSettingsPanel(options: UseSettingsPanelOptions) {
   const settingsDraftLanguage = ref<Lang>("zh");
   const settingsDraftDownloadDir = ref("");
   const settingsDraftCacheDir = ref("");
+  const settingsDraftCacheLimitMB = ref(512);
 
   const effectiveDownloadDir = computed(() => downloadDir.value || defaultDownloadDir.value);
   const effectiveCacheDir = computed(() => cacheDir.value || defaultCacheDir.value);
@@ -35,6 +38,7 @@ export function useSettingsPanel(options: UseSettingsPanelOptions) {
     settingsDraftLanguage.value = language.value;
     settingsDraftDownloadDir.value = downloadDir.value;
     settingsDraftCacheDir.value = cacheDir.value;
+    settingsDraftCacheLimitMB.value = cacheLimitMB.value;
     settingsVisible.value = true;
     void refreshCacheStats();
   }
@@ -94,6 +98,7 @@ export function useSettingsPanel(options: UseSettingsPanelOptions) {
       const normalizedCacheDir = await normalizeDirectory(settingsDraftCacheDir.value);
       setLanguage(settingsDraftLanguage.value);
       setStorageDirectories({ downloadDir: normalizedDownloadDir, cacheDir: normalizedCacheDir });
+      setCacheLimit(settingsDraftCacheLimitMB.value);
       showToast(t("toastSettingsSaved"));
       await refreshCacheStats();
       settingsVisible.value = false;
@@ -130,6 +135,7 @@ export function useSettingsPanel(options: UseSettingsPanelOptions) {
     settingsDraftLanguage,
     settingsDraftDownloadDir,
     settingsDraftCacheDir,
+    settingsDraftCacheLimitMB,
     effectiveDownloadDir,
     effectiveCacheDir,
     openSettings,

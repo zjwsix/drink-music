@@ -17,6 +17,8 @@ defineProps<{
   languageEnLabel: string;
   downloadDirLabel: string;
   cacheDirLabel: string;
+  cacheLimitLabel: string;
+  cacheLimitOffLabel: string;
   chooseDirLabel: string;
   useDefaultLabel: string;
   followDefaultLabel: string;
@@ -32,6 +34,7 @@ defineProps<{
   draftLanguage: "zh" | "en";
   draftDownloadDir: string;
   draftCacheDir: string;
+  draftCacheLimitMB: number;
   defaultDownloadDir: string;
   defaultCacheDir: string;
   effectiveDownloadDir: string;
@@ -51,6 +54,7 @@ const emit = defineEmits<{
   (event: "update:draft-language", value: "zh" | "en"): void;
   (event: "update:draft-download-dir", value: string): void;
   (event: "update:draft-cache-dir", value: string): void;
+  (event: "update:draft-cache-limit-mb", value: number): void;
   (event: "choose-directory", target: "download" | "cache"): void;
   (event: "reset-directory", target: "download" | "cache"): void;
   (event: "refresh-cache"): void;
@@ -65,6 +69,10 @@ function onDownloadDirInput(event: Event) {
 
 function onCacheDirInput(event: Event) {
   emit("update:draft-cache-dir", (event.target as HTMLInputElement).value);
+}
+
+function onCacheLimitChange(event: Event) {
+  emit("update:draft-cache-limit-mb", Number((event.target as HTMLSelectElement).value));
 }
 </script>
 
@@ -122,6 +130,16 @@ function onCacheDirInput(event: Event) {
 
           <div class="settings-field settings-stats">
             <div class="settings-card-title">{{ cacheStatsLabel }}</div>
+            <div class="settings-kv">
+              <span>{{ cacheLimitLabel }}</span>
+              <select class="settings-input settings-select" :value="draftCacheLimitMB" @change="onCacheLimitChange">
+                <option :value="0">{{ cacheLimitOffLabel }}</option>
+                <option :value="128">128 MB</option>
+                <option :value="512">512 MB</option>
+                <option :value="1024">1 GB</option>
+                <option :value="2048">2 GB</option>
+              </select>
+            </div>
             <div class="settings-kv">
               <span>{{ cacheFilesLabel }}</span>
               <span>{{ cacheStats.fileCount }}</span>

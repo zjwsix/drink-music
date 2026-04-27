@@ -13,5 +13,6 @@ export const LS = {
   shortcutBindings: "drinkmusic.shortcutBindings",
   downloadDir: "drinkmusic.downloadDir",
   cacheDir: "drinkmusic.cacheDir",
+  cacheLimitMB: "drinkmusic.cacheLimitMB",
   downloadHistory: "drinkmusic.downloadHistory",
 } as const;

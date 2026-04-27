@@ -71,11 +71,13 @@ const {
   volume,
   downloadDir,
   cacheDir,
+  cacheLimitMB,
   controlSettings,
   persistPreferences,
   loadPreferences,
   setLanguage,
   setStorageDirectories,
+  setCacheLimit,
 } = usePreferences();
 
 const t = (key: TextKey) => TEXT[language.value][key] ?? TEXT.zh[key] ?? key;
@@ -93,6 +95,7 @@ const {
   settingsDraftLanguage,
   settingsDraftDownloadDir,
   settingsDraftCacheDir,
+  settingsDraftCacheLimitMB,
   effectiveDownloadDir,
   effectiveCacheDir,
   openSettings,
@@ -108,8 +111,10 @@ const {
   language,
   downloadDir,
   cacheDir,
+  cacheLimitMB,
   setLanguage,
   setStorageDirectories,
+  setCacheLimit,
   showToast,
   t,
 });
@@ -183,6 +188,7 @@ const {
   t,
   showToast,
   cacheDir,
+  cacheLimitMB,
   perSourceLimit,
   perSourceCurrentLimit,
   playMode,
@@ -501,6 +507,8 @@ useAppLifecycle({
     :language-en-label="t('settingsLanguageEn')"
     :download-dir-label="t('settingsDownloadDir')"
     :cache-dir-label="t('settingsCacheDir')"
+    :cache-limit-label="t('settingsCacheLimit')"
+    :cache-limit-off-label="t('settingsCacheLimitOff')"
     :choose-dir-label="t('settingsChooseDir')"
     :use-default-label="t('settingsUseDefault')"
     :follow-default-label="t('settingsFollowDefault')"
@@ -516,6 +524,7 @@ useAppLifecycle({
     :draft-language="settingsDraftLanguage"
     :draft-download-dir="settingsDraftDownloadDir"
     :draft-cache-dir="settingsDraftCacheDir"
+    :draft-cache-limit-mb="settingsDraftCacheLimitMB"
     :default-download-dir="defaultDownloadDir"
     :default-cache-dir="defaultCacheDir"
     :effective-download-dir="effectiveDownloadDir"
@@ -532,6 +541,7 @@ useAppLifecycle({
     @update:draft-language="settingsDraftLanguage = $event"
     @update:draft-download-dir="settingsDraftDownloadDir = $event"
     @update:draft-cache-dir="settingsDraftCacheDir = $event"
+    @update:draft-cache-limit-mb="settingsDraftCacheLimitMB = $event"
     @choose-directory="chooseDirectory"
     @reset-directory="resetSettingsDraft"
     @refresh-cache="refreshCacheStats"

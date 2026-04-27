@@ -6,6 +6,7 @@ import { computed, nextTick, reactive, ref, type Ref } from "vue";
 import { applyKuwoDetails, applyMiguDetails, applyNeteaseDetails, applyQQDetails } from "../services/musicApi";
 import type { PlaybackState, PlayContextType, PlayMode, Playlist, Track } from "../types/music";
 import { buildAudioCandidates, formatTime, parseLRC, tryStartAudio } from "../utils/music";
+import { buildAudioCacheKey, ensureAudioCache, resolveCachedAudioSource } from "../utils/playbackCache";
 import { emitTelemetry } from "../utils/telemetry";
 
 type PlayerErrorType =
@@ -26,6 +27,7 @@ interface UseMusicPlayerOptions {
   t: (key: string) => string;
   showToast: (message: string) => void;
   cacheDir: Ref<string>;
+  cacheLimitMB: Ref<number>;
   perSourceLimit: Ref<number>;
   perSourceCurrentLimit: Record<string, number>;
   playMode: Ref<PlayMode>;
@@ -38,12 +40,14 @@ interface UseMusicPlayerOptions {
 }
 
 const MAX_RETRIES = 2;
+const MAX_MEMORY_CACHE_ENTRIES = 3;
 
 export function useMusicPlayer(options: UseMusicPlayerOptions) {
   const {
     t,
     showToast,
     cacheDir,
+    cacheLimitMB,
     perSourceLimit,
     perSourceCurrentLimit,
     playMode,
@@ -72,6 +76,8 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
 
   let playRequestId = 0;
   let consecutiveFatalFailures = 0;
+  const memoryAudioCache = new Map<string, string>();
+  const audioCacheInFlight = new Map<string, Promise<string | null>>();
 
   const currentTrackTitle = computed(() => currentTrack.value?.title || "No track selected");
   const currentTrackArtist = computed(() => currentTrack.value?.artist || "");
@@ -102,6 +108,26 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     if (message.includes("network") || message.includes("cors") || message.includes("fetch")) return "network_or_cors";
     if (message.includes("play") || message.includes("notallowederror") || message.includes("aborterror")) return "audio_play_rejected";
     return "unknown";
+  }
+
+  function rememberMemoryAudioSource(track: Track, sourceUrl: string) {
+    const key = buildAudioCacheKey(track);
+    if (memoryAudioCache.has(key)) memoryAudioCache.delete(key);
+    memoryAudioCache.set(key, sourceUrl);
+    while (memoryAudioCache.size > MAX_MEMORY_CACHE_ENTRIES) {
+      const oldestKey = memoryAudioCache.keys().next().value;
+      if (!oldestKey) break;
+      memoryAudioCache.delete(oldestKey);
+    }
+  }
+
+  function readMemoryAudioSource(track: Track) {
+    const key = buildAudioCacheKey(track);
+    const sourceUrl = memoryAudioCache.get(key) || null;
+    if (!sourceUrl) return null;
+    memoryAudioCache.delete(key);
+    memoryAudioCache.set(key, sourceUrl);
+    return sourceUrl;
   }
 
   async function updateLyricHighlight(time: number) {
@@ -157,6 +183,107 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
     if (type === "results") return interleavedResults.value;
     if (type === "favorites") return favorites.value;
     return playlists.value.find((playlist) => playlist.id === (playlistId || selectedPlaylistId.value))?.tracks || [];
+  }
+
+  function buildPlayableSourceCandidates(preferredSource: string | null, remoteSource: string | null) {
+    const seen = new Set<string>();
+    const ordered: string[] = [];
+    for (const source of [preferredSource, remoteSource]) {
+      for (const candidate of buildAudioCandidates(source)) {
+        if (!seen.has(candidate)) {
+          seen.add(candidate);
+          ordered.push(candidate);
+        }
+      }
+    }
+    return ordered;
+  }
+
+  async function warmTrackAudioCache(track: Track) {
+    if (!track.audioUrl || cacheLimitMB.value <= 0) return null;
+
+    const cacheKey = buildAudioCacheKey(track);
+    const inFlight = audioCacheInFlight.get(cacheKey);
+    if (inFlight) return inFlight;
+
+    const task = (async () => {
+      const result = await ensureAudioCache(cacheDir.value, track, cacheLimitMB.value);
+      if (result.sourceUrl) rememberMemoryAudioSource(track, result.sourceUrl);
+      return result.sourceUrl;
+    })();
+
+    audioCacheInFlight.set(cacheKey, task);
+    try {
+      return await task;
+    } finally {
+      audioCacheInFlight.delete(cacheKey);
+    }
+  }
+
+  async function resolvePreferredAudioSource(track: Track) {
+    if (!track.audioUrl || cacheLimitMB.value <= 0) {
+      emitTelemetry("cache_disabled_or_missing_audio", {
+        trackUid: track.uid,
+        source: track.source,
+        cacheLimitMB: cacheLimitMB.value,
+      });
+      return track.audioUrl;
+    }
+
+    const memorySource = readMemoryAudioSource(track);
+    if (memorySource) {
+      emitTelemetry("cache_hit_memory", { trackUid: track.uid, source: track.source });
+      return memorySource;
+    }
+
+    const diskSource = await resolveCachedAudioSource(cacheDir.value, track);
+    if (diskSource) {
+      rememberMemoryAudioSource(track, diskSource);
+      emitTelemetry("cache_hit_disk", { trackUid: track.uid, source: track.source });
+      return diskSource;
+    }
+
+    emitTelemetry("cache_miss", { trackUid: track.uid, source: track.source });
+    void warmTrackAudioCache(track);
+    return track.audioUrl;
+  }
+
+  function resolveNextPreloadIndex(listLength: number) {
+    if (!listLength || playContext.index < 0) return null;
+    if (playMode.value === "single") return playContext.index;
+    if (playMode.value === "shuffle") {
+      if (listLength === 1) return 0;
+      let random = playContext.index;
+      while (random === playContext.index) random = Math.floor(Math.random() * listLength);
+      return random;
+    }
+    return (playContext.index + 1) % listLength;
+  }
+
+  async function preloadNextTrackAudio() {
+    const list = resolveList(playContext.type, playContext.playlistId || undefined);
+    const nextIndex = resolveNextPreloadIndex(list.length);
+    if (nextIndex === null) return;
+    const nextTrack = list[nextIndex];
+    if (!nextTrack || nextTrack.uid === currentTrack.value?.uid) return;
+
+    try {
+      await ensureTrackDetails(nextTrack);
+      await warmTrackAudioCache(nextTrack);
+      emitTelemetry("cache_preload_ready", {
+        trackUid: nextTrack.uid,
+        source: nextTrack.source,
+        contextType: playContext.type,
+        index: nextIndex,
+      });
+    } catch (error) {
+      console.warn("preload next track audio failed", nextTrack.uid, error);
+      emitTelemetry("cache_preload_failed", {
+        trackUid: nextTrack.uid,
+        source: nextTrack.source,
+        message: String((error as Error)?.message || error),
+      });
+    }
   }
 
   async function autoSkipAfterFailure() {
@@ -235,13 +362,18 @@ export function useMusicPlayer(options: UseMusicPlayerOptions) {
           throw new Error("audio_src_empty");
         }
 
-        const playable = await tryStartAudio(audioRef.value, buildAudioCandidates(track.audioUrl));
+        const preferredSource = await resolvePreferredAudioSource(track);
+        const playable = await tryStartAudio(audioRef.value, buildPlayableSourceCandidates(preferredSource, track.audioUrl));
         if (!playable) throw new Error("no playable audio candidate");
         if (reqId !== playRequestId) return;
 
-        track.audioUrl = audioRef.value.currentSrc || track.audioUrl;
         consecutiveFatalFailures = 0;
         setPlaybackState("playing", attempt > 1 ? "recovered" : "play_started");
+        if (preferredSource && preferredSource !== track.audioUrl) {
+          rememberMemoryAudioSource(track, preferredSource);
+        }
+        void warmTrackAudioCache(track);
+        void preloadNextTrackAudio();
 
         if (attempt > 1) {
           emitTelemetry("player_recover_success", {

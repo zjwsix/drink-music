@@ -2,8 +2,9 @@ mod settings_io;
 mod system_control;
 
 use settings_io::{
-    clear_cache, download_track, get_cache_stats, get_storage_defaults, read_cache_text,
-    reveal_path, select_directory, validate_directory, write_cache_text,
+    clear_cache, download_track, ensure_audio_cache, get_cache_stats, get_storage_defaults,
+    read_cache_text, resolve_cached_audio, reveal_path, select_directory, validate_directory,
+    write_cache_text,
 };
 use system_control::{
     quit_app, show_main_window, sync_control_settings, sync_player_snapshot, CloseBehavior,
@@ -29,6 +30,8 @@ pub fn run() {
             download_track,
             read_cache_text,
             write_cache_text,
+            resolve_cached_audio,
+            ensure_audio_cache,
             get_cache_stats,
             clear_cache,
             reveal_path
