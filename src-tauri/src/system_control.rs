@@ -5,6 +5,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::{
+    image::Image,
     menu::{MenuBuilder, MenuItem, MenuItemBuilder},
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, Runtime,
@@ -388,9 +389,8 @@ pub fn setup_system_control(app: &AppHandle) -> tauri::Result<()> {
         }
     });
 
-    if let Some(icon) = app.default_window_icon().cloned() {
-        tray_builder = tray_builder.icon(icon);
-    }
+    let tray_icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
+    tray_builder = tray_builder.icon(tray_icon);
 
     tray_builder.build(app)?;
 

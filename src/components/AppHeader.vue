@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import headerIconUrl from "../../src-tauri/icons/64x64.png";
+
 defineProps<{
   title: string;
   shortcutHint: string;
@@ -15,9 +17,7 @@ defineEmits<{
   <header class="ripple-target">
     <div class="logo-area">
       <div class="logo-dot" aria-label="Drink Music">
-        <svg class="icon-svg logo-svg" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 4v11.5a2.75 2.75 0 1 1-1.5-2.46V6.2l9-2.2v9.5a2.75 2.75 0 1 1-1.5-2.46V5.92L9 7.35z" />
-        </svg>
+        <img class="logo-image" :src="headerIconUrl" alt="" aria-hidden="true" />
       </div>
       <div class="title-text"><h1>{{ title }}</h1></div>
     </div>
