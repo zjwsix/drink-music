@@ -1,4 +1,0 @@
-musicdl
-requests
-pyinstaller
-pycryptodomex

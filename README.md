@@ -1,55 +1,112 @@
 # drink-music
 
-一款基于 Tauri + React + Python 的音乐播放器，支持多音源搜索、下载和在线播放。
+`drink-music` is a desktop music search and playback app built with `Tauri 2 + Vue 3 + TypeScript`.
 
-## 技术栈
+The current codebase is the M3 refactor line of the earlier `musicsquare` project. The frontend is now componentized around Vue composables and Tauri desktop bridges, with support for search, playback, audio caching, favorites, playlists, settings, download history, media controls, and session restore.
 
-- **Frontend**: React 18 + Vite + TypeScript
-- **Desktop**: Tauri 1.6 (Rust)
-- **Sidecar**: Python + musicdl
+## Stack
 
-## 功能特性
+- Frontend: Vue 3, Vite, TypeScript
+- Desktop: Tauri 2, Rust
+- Testing: Vitest, jsdom
 
-- 多音源音乐搜索
-- 音乐下载
-- 在线播放（边缓冲边播）
-- 歌词同步展示
-- 全局迷你播放器
+## Current Capabilities
 
-## 项目结构
+- Search across Migu, Netease, QQ Music, and Kuwo
+- Interleaved multi-source result list
+- Track playback with progress, lyrics, and mode switching
+- Audio cache with configurable capacity and next-track prewarm
+- Favorites and custom playlists with local persistence
+- Download history and open-folder integration
+- Desktop settings for language, storage paths, cache, tray behavior, and shortcuts
+- Playback session restore and system control bridge
 
-```
+## Project Structure
+
+```text
 drink-music/
-├── frontend/          # React 前端
-├── sidecar/          # Python sidecar (musicdl)
-├── src-tauri/        # Tauri Rust 后端
-└── scripts/          # 构建脚本
++-- src/                # Vue app, components, composables, utils
++-- src-tauri/          # Tauri/Rust desktop backend
++-- doc/                # milestone and design documents
++-- public/             # static assets
+`-- dist/               # frontend build output
 ```
 
-## 开发
+## Development
 
-### 环境要求
+Install dependencies:
 
-- Node.js 18+
-- Python 3.10+
-- Rust 1.60+
-
-### 运行
-
-```bash
-# 安装前端依赖
-cd frontend && npm install
-
-# 启动开发服务器
-npm run dev
+```powershell
+corepack enable
+pnpm install
 ```
 
-## 许可证
+Run the web frontend only:
 
-本项目基于 [PolyForm Noncommercial 1.0.0](./LICENSE) 许可证发布。
+```powershell
+pnpm dev
+```
 
-## 鸣谢
+Run the Tauri desktop app:
 
-本项目使用了以下开源项目：
+```powershell
+pnpm tauri dev
+```
 
-- **[musicdl](https://github.com/CharlesPikachu/musicdl)** - Python 音乐搜索/下载引擎，由 [CharlesPikachu](https://github.com/CharlesPikachu) 开发，提供多音源音乐搜索和下载能力。
+Build:
+
+```powershell
+pnpm build
+pnpm tauri build
+```
+
+Platform-specific Tauri build:
+
+```powershell
+# Windows
+pnpm tauri build -- --config src-tauri/tauri.windows.conf.json
+
+# Linux
+pnpm tauri build -- --config src-tauri/tauri.linux.conf.json
+```
+
+Run tests:
+
+```powershell
+npm test
+```
+
+## Desktop Notes
+
+- The app uses placeholder icon assets under `src-tauri/icons`.
+- To regenerate app icons from `app-icon.png`:
+
+```powershell
+pnpm tauri icon .\app-icon.png
+```
+
+## Current Engineering Status
+
+- `App.vue` has been decomposed into focused UI components and page-level composables.
+- Core stateful logic is covered by Vitest unit tests for search, library, download history, playback cache, preferences, and utility functions.
+- Frontend production build, Rust compile checks, and cache-related regression tests are passing.
+- Desktop runtime verification has been completed for the current M3 feature set.
+
+## Related Docs
+
+- [M3 README](./doc/m3/README.md)
+- [M3 Refactor Tasklist](./doc/m3/refactor_tasklist.md)
+- [M3 Refactor Blueprint](./doc/m3/refactor_blueprint.md)
+- [Desktop Regression 2026-04-27](./doc/m3/desktop_regression_2026-04-27.md)
+- [Audio Cache Regression 2026-04-27](./doc/m3/audio_cache_regression_2026-04-27.md)
+- [M3 Completion 2026-04-27](./doc/m3/m3_completion_2026-04-27.md)
+- [M3 Release Notes 2026-04-27](./doc/m3/m3_release_notes_2026-04-27.md)
+
+## Acknowledgements
+
+- [CharlesPikachu/musicdl](https://github.com/CharlesPikachu/musicdl)
+- [CharlesPikachu/musicsquare](https://github.com/CharlesPikachu/musicsquare)
+
+## License
+
+Released under [PolyForm Noncommercial 1.0.0](./LICENSE).
