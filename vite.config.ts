@@ -5,6 +5,10 @@ export default defineConfig({
   plugins: [vue()],
   clearScreen: false,
   envPrefix: ["VITE_", "TAURI_"],
+  test: {
+    environment: "jsdom",
+    setupFiles: "./src/test/setup.ts",
+  },
   server: {
     port: 1420,
     strictPort: true,
