@@ -1,101 +1,65 @@
 # drink-music
 
-一款基于 Tauri + React + Python 的音乐播放器，支持多音源搜索、下载和在线播放。
+`drink-music` is a desktop music search and playback app built with `Tauri 2 + Vue 3 + TypeScript`.
 
-## 技术栈
-
-- **Frontend**: React 18 + Vite + TypeScript
-- **Desktop**: Tauri 1.6 (Rust)
-- **Sidecar**: Python + musicdl
-
-## 功能特性
-
-- 多音源音乐搜索
-- 音乐下载
-- 在线播放（边缓冲边播）
-- 歌词同步展示
-- 全局迷你播放器
-
-## 项目结构
-
-```
-drink-music/
-├── frontend/          # React 前端
-├── sidecar/          # Python sidecar (musicdl)
-├── src-tauri/        # Tauri Rust 后端
-└── scripts/          # 构建脚本
-```
-
-## 开发
-
-### 环境要求
-
-- Node.js 18+
-- Python 3.10+
-- Rust 1.60+
-
-### 运行
-
-```bash
-# 安装前端依赖
-cd frontend && npm install
-
-# 启动开发服务器
-npm run dev
-```
-
-## 许可证
-
-本项目基于 [PolyForm Noncommercial 1.0.0](./LICENSE) 许可证发布。
-
-## 鸣谢
-
-本项目使用了以下开源项目：
-
-- **[musicdl](https://github.com/CharlesPikachu/musicdl)** - Python 音乐搜索/下载引擎，由 [CharlesPikachu](https://github.com/CharlesPikachu) 开发，提供多音源音乐搜索和下载能力。
-
-
-## M3
-# drink-music
-
-`drink-music` is a new desktop app scaffold for refactoring the original `musicsquare` project with `Tauri 2 + Vue 3 + TypeScript`.
+The current codebase is the M3 refactor line of the earlier `musicsquare` project. The frontend is now componentized around Vue composables and Tauri desktop bridges, with support for search, playback, favorites, playlists, settings, download history, media controls, and session restore.
 
 ## Stack
 
-- Tauri 2
-- Vue 3
-- Vite
-- TypeScript
+- Frontend: Vue 3, Vite, TypeScript
+- Desktop: Tauri 2, Rust
+- Testing: Vitest, jsdom
 
-## Quick Start
+## Current Capabilities
 
-1. Install dependencies:
+- Search across Migu, Netease, QQ Music, and Kuwo
+- Interleaved multi-source result list
+- Track playback with progress, lyrics, and mode switching
+- Favorites and custom playlists with local persistence
+- Download history and open-folder integration
+- Desktop settings for language, storage paths, cache, tray behavior, and shortcuts
+- Playback session restore and system control bridge
+
+## Project Structure
+
+```text
+drink-music/
++-- src/                # Vue app, components, composables, utils
++-- src-tauri/          # Tauri/Rust desktop backend
++-- doc/                # milestone and design documents
++-- public/             # static assets
+`-- dist/               # frontend build output
+```
+
+## Development
+
+Install dependencies:
 
 ```powershell
 corepack enable
 pnpm install
 ```
 
-2. Run web frontend only:
+Run the web frontend only:
 
 ```powershell
 pnpm dev
 ```
 
-3. Run desktop app (Tauri):
+Run the Tauri desktop app:
 
 ```powershell
 pnpm tauri dev
 ```
 
-4. Build:
+Build:
 
 ```powershell
 pnpm build
 pnpm tauri build
 ```
 
-5. Build with platform override config:
+Platform-specific Tauri build:
 
 ```powershell
 # Windows
@@ -105,21 +69,34 @@ pnpm tauri build -- --config src-tauri/tauri.windows.conf.json
 pnpm tauri build -- --config src-tauri/tauri.linux.conf.json
 ```
 
-## Icons
+Run tests:
 
-Current scaffold uses placeholder PNG icons in `src-tauri/icons`.
-Before release, generate final icon set from a high-resolution source:
+```powershell
+npm test
+```
+
+## Desktop Notes
+
+- The app uses placeholder icon assets under `src-tauri/icons`.
+- To regenerate app icons from `app-icon.png`:
 
 ```powershell
 pnpm tauri icon .\app-icon.png
 ```
 
-## Planned Refactor Direction
+## Current Engineering Status
 
-- Split legacy single-file logic into modules:
-  - search providers
-  - player core
-  - lyric parser
-  - playlist/favorites state
-- Persist state in desktop storage
-- Move unstable third-party API calls behind Rust-side adapters
+- `App.vue` has been decomposed into focused UI components and page-level composables.
+- Core stateful logic is covered by Vitest unit tests for search, library, download history, and utility functions.
+- Frontend production build and test suite are expected to pass before further feature work.
+
+## Related Docs
+
+- [M3 README](./doc/m3/README.md)
+- [M3 Refactor Tasklist](./doc/m3/refactor_tasklist.md)
+- [M3 Refactor Blueprint](./doc/m3/refactor_blueprint.md)
+- [Desktop Regression 2026-04-27](./doc/m3/desktop_regression_2026-04-27.md)
+
+## License
+
+Released under [PolyForm Noncommercial 1.0.0](./LICENSE).
